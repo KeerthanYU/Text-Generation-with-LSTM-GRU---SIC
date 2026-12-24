@@ -12,7 +12,7 @@ from numpy.lib.stride_tricks import sliding_window_view
 
 # --------------------------------------------------
 # Configuration
-# --------------------------------------------------
+# -------------------------------------------------
 
 SEQUENCE_LENGTH = 100
 STRIDE = 1
