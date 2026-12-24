@@ -1,0 +1,48 @@
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Raw and processed datasets
+data/raw/
+data/processed/*
+!data/processed/.gitkeep
+
+# Trained models
+models/*
+!models/README.md
+*.h5
+*.keras
+*.weights.h5
+*.ckpt
+*.pt
+*.pth
+
+# Generated results
+results/graphs/*
+results/*.png
+results/*.jpg
+
+# Logs
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
