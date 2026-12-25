@@ -46,3 +46,10 @@ results/*.jpg
 # OS
 .DS_Store
 Thumbs.db
+
+
+# Allow trained LSTM and GRU artifacts
+!models/
+!models/README.md
+!models/*.keras
+!models/*_history.json
