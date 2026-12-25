@@ -18,8 +18,8 @@ env/
 
 # Raw and processed datasets
 data/raw/
-data/processed/*
-!data/processed/.gitkeep
+# Large processed datasets
+data/processed/*.npy
 
 # Trained models
 models/*
