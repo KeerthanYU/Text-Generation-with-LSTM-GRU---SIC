@@ -239,12 +239,15 @@ class TestStreamlitAppEndToEnd(unittest.TestCase):
         at = AppTest.from_file(app_path, default_timeout=60)
         at.run()
         self.assertFalse(at.exception)
-        self.assertEqual(at.title[0].value, "Text Generation Using LSTM and GRU")
-        self.assertEqual(len(at.get("arrow_vega_lite_chart")), 4)
-        total_imgs = sum(len(blk.proto.imgs) for blk in at.get("imgs"))
-        self.assertEqual(total_imgs, 11)
+        self.assertEqual(at.session_state["nav_page"], "New Generation")
+        self.assertTrue(any("What would you like to generate?" in md.value for md in at.markdown))
 
-        # Single LSTM generation
+        # Click preset suggestion on welcome screen
+        at.button(key="welcome_preset_1").click().run()
+        self.assertEqual(at.session_state["prompt_text"], "First Citizen:\nBefore we proceed")
+
+        # Restore preset 0 and run single LSTM generation
+        at.button(key="welcome_preset_0").click().run()
         at.radio(key="model_mode").set_value("LSTM")
         at.slider(key="gen_length_slider").set_value(50)
         at.slider(key="temperature_slider").set_value(0.8)
@@ -252,13 +255,22 @@ class TestStreamlitAppEndToEnd(unittest.TestCase):
         at.button(key="generate_button").click().run()
         self.assertFalse(at.exception)
         self.assertEqual(at.session_state["last_generation"]["outputs"]["LSTM"].num_chars_generated, 50)
+        self.assertEqual(len(at.session_state["chat_history"]), 1)
 
-        # Compare Both + downloads
+        # Single GRU generation appends to conversation history
+        at.radio(key="model_mode").set_value("GRU").run()
+        at.button(key="generate_button").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["last_generation"]["outputs"]["GRU"].num_chars_generated, 50)
+        self.assertEqual(len(at.session_state["chat_history"]), 2)
+
+        # Compare Both + downloads + conversation history preserved
         at.radio(key="model_mode").set_value("Compare Both").run()
         at.button(key="generate_button").click().run()
         self.assertFalse(at.exception)
         self.assertEqual(set(at.session_state["last_generation"]["outputs"].keys()), {"LSTM", "GRU"})
-        self.assertEqual(len(at.get("download_button")), 3)
+        self.assertEqual(len(at.session_state["chat_history"]), 3)
+        self.assertGreaterEqual(len(at.get("download_button")), 5)
 
         # Invalid prompt disables generate button
         at.text_area(key="prompt_text").set_value('Invalid "123"\t').run()
@@ -274,6 +286,32 @@ class TestStreamlitAppEndToEnd(unittest.TestCase):
         st.cache_resource.clear()
         self.assertFalse(at.exception)
         self.assertTrue(any("missing" in e.value.lower() for e in at.error))
+
+        # Verify Model Comparison, Evaluation & Analytics, and About Project navigation
+        at.radio(key="nav_page").set_value("Model Comparison").run()
+        self.assertFalse(at.exception)
+        self.assertTrue(any("Model Comparison" in sub.value for sub in at.subheader))
+        at.slider(key="compare_len_slider").set_value(50)
+        at.button(key="compare_run_button").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(set(at.session_state["last_comparison"]["outputs"].keys()), {"LSTM", "GRU"})
+
+        at.radio(key="nav_page").set_value("Evaluation & Analytics").run()
+        self.assertFalse(at.exception)
+        self.assertEqual(len(at.get("arrow_vega_lite_chart")), 4)
+        total_imgs = sum(len(blk.proto.imgs) for blk in at.get("imgs"))
+        self.assertEqual(total_imgs, 11)
+        self.assertTrue(any("Unavailable" in info.value for info in at.info))
+
+        at.radio(key="nav_page").set_value("About Project").run()
+        self.assertFalse(at.exception)
+        self.assertTrue(any("About Project" in sub.value for sub in at.subheader))
+
+        # Reset conversation cleanly via sidebar + New Generation button
+        at.button(key="sidebar_reset_chat").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["nav_page"], "New Generation")
+        self.assertEqual(at.session_state["chat_history"], [])
 
 
 if __name__ == "__main__":
