@@ -1,30 +1,144 @@
 {
+    "metadata": {
+        "seed_prompts": [
+            "To be, or not to be",
+            "First Citizen:\nBefore we proceed",
+            "KING RICHARD:\nWhat news"
+        ],
+        "temperatures": [
+            0.5,
+            1.0,
+            1.5
+        ],
+        "num_new_chars": 300,
+        "base_seed": 42,
+        "sequence_length": 100
+    },
     "experiments": {
         "0.5": {
             "prompt_1": {
                 "seed_text": "To be, or not to be",
+                "random_seed": 42,
                 "LSTM": {
-                    "generated_text": "To be, or not to be put the bloody of the world o",
+                    "generated_text": "To be, or not to be put the bloody of the world of his death: That he that ever your doubtless can my fortune that thou art to the green and and free to say the shopted to make him our love.\nMONTAGUE: Hear me to the noble serves at the want for him, That is much and not do the end, And but he that hath another kindly ",
+                    "continuation_only": " put the bloody of the world of his death: That he that ever your doubtless can my fortune that thou art to the green and and free to say the shopted to make him our love.\nMONTAGUE: Hear me to the noble serves at the want for him, That is much and not do the end, And but he that hath another kindly ",
                     "metrics": {
-                        "unique_chars": 14,
-                        "word_count": 7,
-                        "type_token_ratio": 0.8571428571428571,
-                        "repetition_rate_3gram": 0.1071428571428571,
+                        "char_count": 300,
+                        "unique_chars": 36,
+                        "unique_char_ratio": 0.12,
+                        "word_count": 63,
+                        "unique_words": 44,
+                        "type_token_ratio": 0.6984126984126984,
+                        "avg_word_length": 3.6666666666666665,
+                        "repetition_rate_3gram": 0.28523489932885904,
+                        "most_common_word_ratio": 0.1111111111111111,
                         "in_vocab_char_ratio": 1.0,
-                        "known_word_ratio": 1.0,
-                        "generation_seconds": 18.06338809999579
+                        "known_word_ratio": 0.9841269841269841,
+                        "generation_seconds": 224.43120679999993,
+                        "ms_per_char": 748.1040226666664
                     }
                 },
                 "GRU": {
-                    "generated_text": "To be, or not to be strength of this more with a ",
+                    "generated_text": "To be, or not to be strength of this more with a morning of their courtenue in the worst that we shall return that thou art to the father shall be a brother than the very blood of some out of your grief as more looks this nature as you were been in this request the conscience of him, and both the man and love her brot",
+                    "continuation_only": " strength of this more with a morning of their courtenue in the worst that we shall return that thou art to the father shall be a brother than the very blood of some out of your grief as more looks this nature as you were been in this request the conscience of him, and both the man and love her brot",
                     "metrics": {
-                        "unique_chars": 14,
-                        "word_count": 6,
-                        "type_token_ratio": 1.0,
-                        "repetition_rate_3gram": 0.0357142857142857,
+                        "char_count": 300,
+                        "unique_chars": 24,
+                        "unique_char_ratio": 0.08,
+                        "word_count": 61,
+                        "unique_words": 44,
+                        "type_token_ratio": 0.7213114754098361,
+                        "avg_word_length": 3.901639344262295,
+                        "repetition_rate_3gram": 0.3221476510067114,
+                        "most_common_word_ratio": 0.08196721311475409,
                         "in_vocab_char_ratio": 1.0,
-                        "known_word_ratio": 1.0,
-                        "generation_seconds": 22.334377400002268
+                        "known_word_ratio": 0.9672131147540983,
+                        "generation_seconds": 336.4961015000008,
+                        "ms_per_char": 1121.6536716666694
+                    }
+                }
+            },
+            "prompt_2": {
+                "seed_text": "First Citizen:\nBefore we proceed",
+                "random_seed": 43,
+                "LSTM": {
+                    "generated_text": "First Citizen:\nBefore we proceed a man to make a month. I am not the strange the garden.\nSecond Murderer: But which thou art this will I will despair of the realms. What is the other that I see the heads, and first on the right of a man in the pursuitors, And as we may be the first married him the clouds That where the day the oth",
+                    "continuation_only": " a man to make a month. I am not the strange the garden.\nSecond Murderer: But which thou art this will I will despair of the realms. What is the other that I see the heads, and first on the right of a man in the pursuitors, And as we may be the first married him the clouds That where the day the oth",
+                    "metrics": {
+                        "char_count": 300,
+                        "unique_chars": 33,
+                        "unique_char_ratio": 0.11,
+                        "word_count": 64,
+                        "unique_words": 44,
+                        "type_token_ratio": 0.6875,
+                        "avg_word_length": 3.59375,
+                        "repetition_rate_3gram": 0.2785234899328859,
+                        "most_common_word_ratio": 0.171875,
+                        "in_vocab_char_ratio": 1.0,
+                        "known_word_ratio": 0.953125,
+                        "generation_seconds": 229.83005829999456,
+                        "ms_per_char": 766.1001943333152
+                    }
+                },
+                "GRU": {
+                    "generated_text": "First Citizen:\nBefore we proceed ballad, that in the true consent in this far to hear the mine ears of the very tongue and love with me to the conscience and the sun than thy love, but it be dead; The business is the orronest of the point, and to your grace is the content the feel of the king's comfort made me to the presence the ",
+                    "continuation_only": " ballad, that in the true consent in this far to hear the mine ears of the very tongue and love with me to the conscience and the sun than thy love, but it be dead; The business is the orronest of the point, and to your grace is the content the feel of the king's comfort made me to the presence the ",
+                    "metrics": {
+                        "char_count": 300,
+                        "unique_chars": 27,
+                        "unique_char_ratio": 0.09,
+                        "word_count": 62,
+                        "unique_words": 39,
+                        "type_token_ratio": 0.6290322580645161,
+                        "avg_word_length": 3.7580645161290325,
+                        "repetition_rate_3gram": 0.348993288590604,
+                        "most_common_word_ratio": 0.20967741935483872,
+                        "in_vocab_char_ratio": 1.0,
+                        "known_word_ratio": 0.9838709677419355,
+                        "generation_seconds": 342.8455522000004,
+                        "ms_per_char": 1142.8185073333345
+                    }
+                }
+            },
+            "prompt_3": {
+                "seed_text": "KING RICHARD:\nWhat news",
+                "random_seed": 44,
+                "LSTM": {
+                    "generated_text": "KING RICHARD:\nWhat news?\nMessenger: My lord, I must I thank you may shall be sound the palate to the field, And therefore that thou wast thou have married way that the viled in the country's love in the hearts to the wife. Therefore be her land for him.\nMENENIUS: Has been you cannot see Than thou art this body and was dea",
+                    "continuation_only": "?\nMessenger: My lord, I must I thank you may shall be sound the palate to the field, And therefore that thou wast thou have married way that the viled in the country's love in the hearts to the wife. Therefore be her land for him.\nMENENIUS: Has been you cannot see Than thou art this body and was dea",
+                    "metrics": {
+                        "char_count": 300,
+                        "unique_chars": 38,
+                        "unique_char_ratio": 0.12666666666666668,
+                        "word_count": 59,
+                        "unique_words": 44,
+                        "type_token_ratio": 0.7457627118644068,
+                        "avg_word_length": 3.9661016949152543,
+                        "repetition_rate_3gram": 0.28859060402684567,
+                        "most_common_word_ratio": 0.1016949152542373,
+                        "in_vocab_char_ratio": 1.0,
+                        "known_word_ratio": 0.9661016949152542,
+                        "generation_seconds": 224.39294189999055,
+                        "ms_per_char": 747.9764729999685
+                    }
+                },
+                "GRU": {
+                    "generated_text": "KING RICHARD:\nWhat news now that may not the good on the state, Edward with the storious battle for his part of the sun, he did both a man that thy business should shall have the speed it to the country in this mistress to the stranger his hands that he that as it for something stand in a baster Than this business was in ",
+                    "continuation_only": " now that may not the good on the state, Edward with the storious battle for his part of the sun, he did both a man that thy business should shall have the speed it to the country in this mistress to the stranger his hands that he that as it for something stand in a baster Than this business was in ",
+                    "metrics": {
+                        "char_count": 300,
+                        "unique_chars": 25,
+                        "unique_char_ratio": 0.08333333333333333,
+                        "word_count": 61,
+                        "unique_words": 42,
+                        "type_token_ratio": 0.6885245901639344,
+                        "avg_word_length": 3.8688524590163933,
+                        "repetition_rate_3gram": 0.33557046979865773,
+                        "most_common_word_ratio": 0.11475409836065574,
+                        "in_vocab_char_ratio": 1.0,
+                        "known_word_ratio": 0.9672131147540983,
+                        "generation_seconds": 345.77500080000027,
+                        "ms_per_char": 1152.5833360000008
                     }
                 }
             }
@@ -32,28 +146,127 @@
         "1.0": {
             "prompt_1": {
                 "seed_text": "To be, or not to be",
+                "random_seed": 42,
                 "LSTM": {
-                    "generated_text": "To be, or not to be banishment rejoicimsh'd heart",
+                    "generated_text": "To be, or not to be myself ignoment: but custom interrogly trums left these day: I'll to the queen's childness, And as many own looks,' and care crackshmone, To thinkings and slain for supporturall'd: I dry and is here't.\nMENENIUS: Well: Go, come 'Romit, for I podice of blood, That make those that deliver'st I have sb",
+                    "continuation_only": " myself ignoment: but custom interrogly trums left these day: I'll to the queen's childness, And as many own looks,' and care crackshmone, To thinkings and slain for supporturall'd: I dry and is here't.\nMENENIUS: Well: Go, come 'Romit, for I podice of blood, That make those that deliver'st I have sb",
                     "metrics": {
-                        "unique_chars": 16,
-                        "word_count": 3,
-                        "type_token_ratio": 1.0,
-                        "repetition_rate_3gram": 0.0,
+                        "char_count": 300,
+                        "unique_chars": 40,
+                        "unique_char_ratio": 0.13333333333333333,
+                        "word_count": 52,
+                        "unique_words": 44,
+                        "type_token_ratio": 0.8461538461538461,
+                        "avg_word_length": 4.5576923076923075,
+                        "repetition_rate_3gram": 0.09060402684563758,
+                        "most_common_word_ratio": 0.07692307692307693,
                         "in_vocab_char_ratio": 1.0,
-                        "known_word_ratio": 0.6666666666666666,
-                        "generation_seconds": 12.9680309999967
+                        "known_word_ratio": 0.7884615384615384,
+                        "generation_seconds": 233.8498940999998,
+                        "ms_per_char": 779.4996469999993
                     }
                 },
                 "GRU": {
-                    "generated_text": "To be, or not to be banishment of a mooth. I did ",
+                    "generated_text": "To be, or not to be myself may art, 'tis but me now of dishonout of powers and sweetly, To be the night; or a pafter the in to upiled yield bashagided. Sighment time, To have so end of our parwadge. You dost thou be lors, daughters that a man made exile of the piblain, I press'd Rome for an offenies neighnoon and ansi",
+                    "continuation_only": " myself may art, 'tis but me now of dishonout of powers and sweetly, To be the night; or a pafter the in to upiled yield bashagided. Sighment time, To have so end of our parwadge. You dost thou be lors, daughters that a man made exile of the piblain, I press'd Rome for an offenies neighnoon and ansi",
                     "metrics": {
-                        "unique_chars": 15,
-                        "word_count": 6,
-                        "type_token_ratio": 1.0,
-                        "repetition_rate_3gram": 0.0,
+                        "char_count": 300,
+                        "unique_chars": 31,
+                        "unique_char_ratio": 0.10333333333333333,
+                        "word_count": 58,
+                        "unique_words": 48,
+                        "type_token_ratio": 0.8275862068965517,
+                        "avg_word_length": 4.0344827586206895,
+                        "repetition_rate_3gram": 0.15100671140939598,
+                        "most_common_word_ratio": 0.06896551724137931,
                         "in_vocab_char_ratio": 1.0,
-                        "known_word_ratio": 0.8333333333333334,
-                        "generation_seconds": 19.341633700001694
+                        "known_word_ratio": 0.8103448275862069,
+                        "generation_seconds": 341.039532099996,
+                        "ms_per_char": 1136.79844033332
+                    }
+                }
+            },
+            "prompt_2": {
+                "seed_text": "First Citizen:\nBefore we proceed",
+                "random_seed": 43,
+                "LSTM": {
+                    "generated_text": "First Citizen:\nBefore we proceed The partly sod in brother and to.\nKING EDWARD IV: Hast, whiss call thy face, thou hast the roops. Then wish me something be richess: the noble visities and him, lord, Thy life and their painties not goes.\nPOLIXENESTER: He's in ascords to set of my Edward's death; call the caped's ork. Pray; let me ",
+                    "continuation_only": " The partly sod in brother and to.\nKING EDWARD IV: Hast, whiss call thy face, thou hast the roops. Then wish me something be richess: the noble visities and him, lord, Thy life and their painties not goes.\nPOLIXENESTER: He's in ascords to set of my Edward's death; call the caped's ork. Pray; let me ",
+                    "metrics": {
+                        "char_count": 300,
+                        "unique_chars": 46,
+                        "unique_char_ratio": 0.15333333333333332,
+                        "word_count": 55,
+                        "unique_words": 44,
+                        "type_token_ratio": 0.8,
+                        "avg_word_length": 4.2,
+                        "repetition_rate_3gram": 0.1610738255033557,
+                        "most_common_word_ratio": 0.07272727272727272,
+                        "in_vocab_char_ratio": 1.0,
+                        "known_word_ratio": 0.8181818181818182,
+                        "generation_seconds": 232.6347198000003,
+                        "ms_per_char": 775.449066000001
+                    }
+                },
+                "GRU": {
+                    "generated_text": "First Citizen:\nBefore we proceed Warwick. Have I look, or a flint, and tell our beasing friend and Claught! You shall have it.\nKING EDWARD IV: And excome: Heep and upon all with us. No, no longerly, death, and how matter To see the good most quethy, With the pause While thy leave- She-touch my thread to fear by their openest the g",
+                    "continuation_only": " Warwick. Have I look, or a flint, and tell our beasing friend and Claught! You shall have it.\nKING EDWARD IV: And excome: Heep and upon all with us. No, no longerly, death, and how matter To see the good most quethy, With the pause While thy leave- She-touch my thread to fear by their openest the g",
+                    "metrics": {
+                        "char_count": 300,
+                        "unique_chars": 46,
+                        "unique_char_ratio": 0.15333333333333332,
+                        "word_count": 59,
+                        "unique_words": 49,
+                        "type_token_ratio": 0.8305084745762712,
+                        "avg_word_length": 3.864406779661017,
+                        "repetition_rate_3gram": 0.13087248322147652,
+                        "most_common_word_ratio": 0.0847457627118644,
+                        "in_vocab_char_ratio": 1.0,
+                        "known_word_ratio": 0.8813559322033898,
+                        "generation_seconds": 332.0662716000079,
+                        "ms_per_char": 1106.8875720000262
+                    }
+                }
+            },
+            "prompt_3": {
+                "seed_text": "KING RICHARD:\nWhat news",
+                "random_seed": 44,
+                "LSTM": {
+                    "generated_text": "KING RICHARD:\nWhat news?\nKING RICHARD III: Make servant, so you, My song, Nor from the nakes and neighbours and men. Why, that may stand of right, a world's matter. Master lord, for it from good, but present too looker But sometime mead the clandle, who read More ghand himself As I refence His sacceder prids, fellow such ",
+                    "continuation_only": "?\nKING RICHARD III: Make servant, so you, My song, Nor from the nakes and neighbours and men. Why, that may stand of right, a world's matter. Master lord, for it from good, but present too looker But sometime mead the clandle, who read More ghand himself As I refence His sacceder prids, fellow such ",
+                    "metrics": {
+                        "char_count": 300,
+                        "unique_chars": 41,
+                        "unique_char_ratio": 0.13666666666666666,
+                        "word_count": 54,
+                        "unique_words": 50,
+                        "type_token_ratio": 0.9259259259259259,
+                        "avg_word_length": 4.296296296296297,
+                        "repetition_rate_3gram": 0.12751677852348994,
+                        "most_common_word_ratio": 0.037037037037037035,
+                        "in_vocab_char_ratio": 1.0,
+                        "known_word_ratio": 0.8703703703703703,
+                        "generation_seconds": 224.72233429999324,
+                        "ms_per_char": 749.0744476666441
+                    }
+                },
+                "GRU": {
+                    "generated_text": "KING RICHARD:\nWhat news, at him. Masteed, for agains, or they weedling with other: sir, 'I will he in thine emediced, sworts from his finger.\nKING LEWIS XII: For thou stir look'd of lovers.\nDUKE OF AUMERLE: How, horsed But not to our lady, all offence this face.\nQUEEN ELIZBALI:\nROMEO: Acail to tabbane.\nPlock milling rught",
+                    "continuation_only": ", at him. Masteed, for agains, or they weedling with other: sir, 'I will he in thine emediced, sworts from his finger.\nKING LEWIS XII: For thou stir look'd of lovers.\nDUKE OF AUMERLE: How, horsed But not to our lady, all offence this face.\nQUEEN ELIZBALI:\nROMEO: Acail to tabbane.\nPlock milling rught",
+                    "metrics": {
+                        "char_count": 300,
+                        "unique_chars": 48,
+                        "unique_char_ratio": 0.16,
+                        "word_count": 53,
+                        "unique_words": 50,
+                        "type_token_ratio": 0.9433962264150944,
+                        "avg_word_length": 4.339622641509434,
+                        "repetition_rate_3gram": 0.10067114093959731,
+                        "most_common_word_ratio": 0.03773584905660377,
+                        "in_vocab_char_ratio": 1.0,
+                        "known_word_ratio": 0.7735849056603774,
+                        "generation_seconds": 330.60281860000396,
+                        "ms_per_char": 1102.0093953333464
                     }
                 }
             }
@@ -61,28 +274,127 @@
         "1.5": {
             "prompt_1": {
                 "seed_text": "To be, or not to be",
+                "random_seed": 42,
                 "LSTM": {
-                    "generated_text": "To be, or not to been wish'd.\nDUCHESS: Nay's appa",
+                    "generated_text": "To be, or not to be known'd Buldows, high with I much, IS-evisou' Quintudy and ruefly us, this?\nCORIOLANUS: Ear' queen's heart with hit.\nDUCHESS OF YORK: Ades sir, Churst alike before, from I,---more? I cry I our?\nFRIARD: Pass we witch?'\nDUCHESS OD YORK: Like good I know not on pater an. But as Prince landy lagging's ",
+                    "continuation_only": " known'd Buldows, high with I much, IS-evisou' Quintudy and ruefly us, this?\nCORIOLANUS: Ear' queen's heart with hit.\nDUCHESS OF YORK: Ades sir, Churst alike before, from I,---more? I cry I our?\nFRIARD: Pass we witch?'\nDUCHESS OD YORK: Like good I know not on pater an. But as Prince landy lagging's ",
                     "metrics": {
-                        "unique_chars": 22,
-                        "word_count": 5,
-                        "type_token_ratio": 1.0,
-                        "repetition_rate_3gram": 0.0,
+                        "char_count": 300,
+                        "unique_chars": 49,
+                        "unique_char_ratio": 0.16333333333333333,
+                        "word_count": 55,
+                        "unique_words": 48,
+                        "type_token_ratio": 0.8727272727272727,
+                        "avg_word_length": 4.127272727272727,
+                        "repetition_rate_3gram": 0.12416107382550336,
+                        "most_common_word_ratio": 0.09090909090909091,
                         "in_vocab_char_ratio": 1.0,
-                        "known_word_ratio": 0.2,
-                        "generation_seconds": 13.319463699997868
+                        "known_word_ratio": 0.7636363636363637,
+                        "generation_seconds": 229.20596289999958,
+                        "ms_per_char": 764.0198763333319
                     }
                 },
                 "GRU": {
-                    "generated_text": "To be, or not to beforquionburizen Thus Wangrate ",
+                    "generated_text": "To be, or not to be lovelban me, wit on merpen'; as not on, wout me! You walk spy out withope;' But they, feal; And I: Nay, owauliff; yet the spear Washine contentices tream, in all sopern, But county Yorms Jorser births, gepigte.' gentrefol, albe contrarious dig ightige? Then, new lage of Tidie;' O, Loed yied, if tha",
+                    "continuation_only": " lovelban me, wit on merpen'; as not on, wout me! You walk spy out withope;' But they, feal; And I: Nay, owauliff; yet the spear Washine contentices tream, in all sopern, But county Yorms Jorser births, gepigte.' gentrefol, albe contrarious dig ightige? Then, new lage of Tidie;' O, Loed yied, if tha",
                     "metrics": {
-                        "unique_chars": 18,
-                        "word_count": 3,
-                        "type_token_ratio": 1.0,
-                        "repetition_rate_3gram": 0.0,
+                        "char_count": 300,
+                        "unique_chars": 40,
+                        "unique_char_ratio": 0.13333333333333333,
+                        "word_count": 55,
+                        "unique_words": 50,
+                        "type_token_ratio": 0.9090909090909091,
+                        "avg_word_length": 4.1454545454545455,
+                        "repetition_rate_3gram": 0.12416107382550336,
+                        "most_common_word_ratio": 0.05454545454545454,
                         "in_vocab_char_ratio": 1.0,
-                        "known_word_ratio": 0.3333333333333333,
-                        "generation_seconds": 19.54848089999723
+                        "known_word_ratio": 0.6181818181818182,
+                        "generation_seconds": 335.8215443999943,
+                        "ms_per_char": 1119.405147999981
+                    }
+                }
+            },
+            "prompt_2": {
+                "seed_text": "First Citizen:\nBefore we proceed",
+                "random_seed": 43,
+                "LSTM": {
+                    "generated_text": "First Citizen:\nBefore we proceed MIs letting, before. Upon a power here: alike, Caffamed whins aid 'should upon thee. I tell your voice with king? Fresh that pantly, thim, Tyrms worse; Jule, all-worit.\nYORK: A, tongue; if toman, or die once, letteth, thouggh say, if not reveneign'N'Thsy! There vaud bitter Did upon worn, It nionel,",
+                    "continuation_only": " MIs letting, before. Upon a power here: alike, Caffamed whins aid 'should upon thee. I tell your voice with king? Fresh that pantly, thim, Tyrms worse; Jule, all-worit.\nYORK: A, tongue; if toman, or die once, letteth, thouggh say, if not reveneign'N'Thsy! There vaud bitter Did upon worn, It nionel,",
+                    "metrics": {
+                        "char_count": 300,
+                        "unique_chars": 46,
+                        "unique_char_ratio": 0.15333333333333332,
+                        "word_count": 51,
+                        "unique_words": 47,
+                        "type_token_ratio": 0.9215686274509803,
+                        "avg_word_length": 4.470588235294118,
+                        "repetition_rate_3gram": 0.1174496644295302,
+                        "most_common_word_ratio": 0.058823529411764705,
+                        "in_vocab_char_ratio": 1.0,
+                        "known_word_ratio": 0.7450980392156863,
+                        "generation_seconds": 242.09926060000726,
+                        "ms_per_char": 806.9975353333575
+                    }
+                },
+                "GRU": {
+                    "generated_text": "First Citizen:\nBefore we proceed Nather: kill-fairl, rough Your squeers: Where; Am Jakes whils.\nCAMERLOHAN: Proclaim: Those suchirs; I Durne: Net, It pharaceptageest: That, witnew? for Up: You have!\nLADY CAPULET: Therein Mowicged! 'Tis one passix,? dismins depatrous klong the fish Tilling dehies! A felling gils. Soother audy time,",
+                    "continuation_only": " Nather: kill-fairl, rough Your squeers: Where; Am Jakes whils.\nCAMERLOHAN: Proclaim: Those suchirs; I Durne: Net, It pharaceptageest: That, witnew? for Up: You have!\nLADY CAPULET: Therein Mowicged! 'Tis one passix,? dismins depatrous klong the fish Tilling dehies! A felling gils. Soother audy time,",
+                    "metrics": {
+                        "char_count": 300,
+                        "unique_chars": 51,
+                        "unique_char_ratio": 0.17,
+                        "word_count": 45,
+                        "unique_words": 45,
+                        "type_token_ratio": 1.0,
+                        "avg_word_length": 5.177777777777778,
+                        "repetition_rate_3gram": 0.07718120805369127,
+                        "most_common_word_ratio": 0.022222222222222223,
+                        "in_vocab_char_ratio": 1.0,
+                        "known_word_ratio": 0.5333333333333333,
+                        "generation_seconds": 340.64153370000713,
+                        "ms_per_char": 1135.4717790000238
+                    }
+                }
+            },
+            "prompt_3": {
+                "seed_text": "KING RICHARD:\nWhat news",
+                "random_seed": 44,
+                "LSTM": {
+                    "generated_text": "KING RICHARD:\nWhat news? Tylll our veral when Let or out ridy. Leave? Juliet, by this is O wife's dear.\nPAULINA: Now, sworn, do?\nTYRRALER: Solescive you?\nMuCdited: What; laming not agsain. Nay? this is deem?\nROMEO: Why 'not prithee, Richmond famence were keep my queen Thicubred oul rnach a Romer A, Hencemelt on minu'st hi",
+                    "continuation_only": "? Tylll our veral when Let or out ridy. Leave? Juliet, by this is O wife's dear.\nPAULINA: Now, sworn, do?\nTYRRALER: Solescive you?\nMuCdited: What; laming not agsain. Nay? this is deem?\nROMEO: Why 'not prithee, Richmond famence were keep my queen Thicubred oul rnach a Romer A, Hencemelt on minu'st hi",
+                    "metrics": {
+                        "char_count": 300,
+                        "unique_chars": 48,
+                        "unique_char_ratio": 0.16,
+                        "word_count": 52,
+                        "unique_words": 49,
+                        "type_token_ratio": 0.9423076923076923,
+                        "avg_word_length": 4.403846153846154,
+                        "repetition_rate_3gram": 0.0738255033557047,
+                        "most_common_word_ratio": 0.038461538461538464,
+                        "in_vocab_char_ratio": 1.0,
+                        "known_word_ratio": 0.6923076923076923,
+                        "generation_seconds": 212.0870763999992,
+                        "ms_per_char": 706.9569213333307
+                    }
+                },
+                "GRU": {
+                    "generated_text": "KING RICHARD:\nWhat news: Tymen'd, It saiding canlang not so with Mortunncodeoused.\nRICHABD: I see, beasor kill'd it? outwatners, untua is, my lords, with my levilips, love him-jound dupitened, hollock.\nFRIAR LAURES: Practorrous. Like made--REN: Graces thou elder shall beacy to Bus! for U'll squi' Kectings: this mily my ho",
+                    "continuation_only": ": Tymen'd, It saiding canlang not so with Mortunncodeoused.\nRICHABD: I see, beasor kill'd it? outwatners, untua is, my lords, with my levilips, love him-jound dupitened, hollock.\nFRIAR LAURES: Practorrous. Like made--REN: Graces thou elder shall beacy to Bus! for U'll squi' Kectings: this mily my ho",
+                    "metrics": {
+                        "char_count": 300,
+                        "unique_chars": 51,
+                        "unique_char_ratio": 0.17,
+                        "word_count": 48,
+                        "unique_words": 44,
+                        "type_token_ratio": 0.9166666666666666,
+                        "avg_word_length": 4.875,
+                        "repetition_rate_3gram": 0.08389261744966443,
+                        "most_common_word_ratio": 0.0625,
+                        "in_vocab_char_ratio": 1.0,
+                        "known_word_ratio": 0.5625,
+                        "generation_seconds": 103.82960860000458,
+                        "ms_per_char": 346.0986953333486
                     }
                 }
             }
@@ -91,62 +403,98 @@
     "summary_by_temperature": {
         "0.5": {
             "LSTM": {
-                "unique_chars": 14.0,
-                "word_count": 7.0,
-                "type_token_ratio": 0.8571428571428571,
-                "repetition_rate_3gram": 0.1071428571428571,
+                "char_count": 300.0,
+                "unique_chars": 35.666666666666664,
+                "unique_char_ratio": 0.11888888888888889,
+                "word_count": 62.0,
+                "unique_words": 44.0,
+                "type_token_ratio": 0.7105584700923684,
+                "avg_word_length": 3.7421727871939736,
+                "repetition_rate_3gram": 0.2841163310961969,
+                "most_common_word_ratio": 0.12822700878844948,
                 "in_vocab_char_ratio": 1.0,
-                "known_word_ratio": 1.0,
-                "generation_seconds": 18.06338809999579
+                "known_word_ratio": 0.9677845596807462,
+                "generation_seconds": 226.218068999995,
+                "ms_per_char": 754.0602299999833
             },
             "GRU": {
-                "unique_chars": 14.0,
-                "word_count": 6.0,
-                "type_token_ratio": 1.0,
-                "repetition_rate_3gram": 0.0357142857142857,
+                "char_count": 300.0,
+                "unique_chars": 25.333333333333332,
+                "unique_char_ratio": 0.08444444444444443,
+                "word_count": 61.333333333333336,
+                "unique_words": 41.666666666666664,
+                "type_token_ratio": 0.6796227745460955,
+                "avg_word_length": 3.84285210646924,
+                "repetition_rate_3gram": 0.3355704697986577,
+                "most_common_word_ratio": 0.13546624361008286,
                 "in_vocab_char_ratio": 1.0,
-                "known_word_ratio": 1.0,
-                "generation_seconds": 22.334377400002268
+                "known_word_ratio": 0.9727657324167107,
+                "generation_seconds": 341.70555150000047,
+                "ms_per_char": 1139.0185050000016
             }
         },
         "1.0": {
             "LSTM": {
-                "unique_chars": 16.0,
-                "word_count": 3.0,
-                "type_token_ratio": 1.0,
-                "repetition_rate_3gram": 0.0,
+                "char_count": 300.0,
+                "unique_chars": 42.333333333333336,
+                "unique_char_ratio": 0.1411111111111111,
+                "word_count": 53.666666666666664,
+                "unique_words": 46.0,
+                "type_token_ratio": 0.8573599240265907,
+                "avg_word_length": 4.3513295346628675,
+                "repetition_rate_3gram": 0.12639821029082773,
+                "most_common_word_ratio": 0.062229128895795564,
                 "in_vocab_char_ratio": 1.0,
-                "known_word_ratio": 0.6666666666666666,
-                "generation_seconds": 12.9680309999967
+                "known_word_ratio": 0.825671242337909,
+                "generation_seconds": 230.40231606666444,
+                "ms_per_char": 768.0077202222147
             },
             "GRU": {
-                "unique_chars": 15.0,
-                "word_count": 6.0,
-                "type_token_ratio": 1.0,
-                "repetition_rate_3gram": 0.0,
+                "char_count": 300.0,
+                "unique_chars": 41.666666666666664,
+                "unique_char_ratio": 0.13888888888888887,
+                "word_count": 56.666666666666664,
+                "unique_words": 49.0,
+                "type_token_ratio": 0.867163635962639,
+                "avg_word_length": 4.07950405993038,
+                "repetition_rate_3gram": 0.12751677852348994,
+                "most_common_word_ratio": 0.06381570966994916,
                 "in_vocab_char_ratio": 1.0,
-                "known_word_ratio": 0.8333333333333334,
-                "generation_seconds": 19.341633700001694
+                "known_word_ratio": 0.8217618884833247,
+                "generation_seconds": 334.56954076666926,
+                "ms_per_char": 1115.2318025555642
             }
         },
         "1.5": {
             "LSTM": {
-                "unique_chars": 22.0,
-                "word_count": 5.0,
-                "type_token_ratio": 1.0,
-                "repetition_rate_3gram": 0.0,
+                "char_count": 300.0,
+                "unique_chars": 47.666666666666664,
+                "unique_char_ratio": 0.15888888888888889,
+                "word_count": 52.666666666666664,
+                "unique_words": 48.0,
+                "type_token_ratio": 0.9122011974953151,
+                "avg_word_length": 4.333902372137666,
+                "repetition_rate_3gram": 0.10514541387024608,
+                "most_common_word_ratio": 0.06273138626079802,
                 "in_vocab_char_ratio": 1.0,
-                "known_word_ratio": 0.2,
-                "generation_seconds": 13.319463699997868
+                "known_word_ratio": 0.7336806983865808,
+                "generation_seconds": 227.797433300002,
+                "ms_per_char": 759.3247776666734
             },
             "GRU": {
-                "unique_chars": 18.0,
-                "word_count": 3.0,
-                "type_token_ratio": 1.0,
-                "repetition_rate_3gram": 0.0,
+                "char_count": 300.0,
+                "unique_chars": 47.333333333333336,
+                "unique_char_ratio": 0.1577777777777778,
+                "word_count": 49.333333333333336,
+                "unique_words": 46.333333333333336,
+                "type_token_ratio": 0.9419191919191919,
+                "avg_word_length": 4.732744107744108,
+                "repetition_rate_3gram": 0.09507829977628635,
+                "most_common_word_ratio": 0.04642255892255892,
                 "in_vocab_char_ratio": 1.0,
-                "known_word_ratio": 0.3333333333333333,
-                "generation_seconds": 19.54848089999723
+                "known_word_ratio": 0.5713383838383838,
+                "generation_seconds": 260.09756223333534,
+                "ms_per_char": 866.9918741111178
             }
         }
     }
