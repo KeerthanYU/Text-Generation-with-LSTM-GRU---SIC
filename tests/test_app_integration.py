@@ -1,0 +1,280 @@
+"""Automated unit, model-compatibility, equivalence, and Streamlit UI tests."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+import streamlit as st
+from streamlit.testing.v1 import AppTest
+
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from app import ui_helpers as h  # noqa: E402
+
+
+class TestVocabularyAndValidation(unittest.TestCase):
+    """Tests for vocabulary integrity, parameter bounds, and prompt validation."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.char_to_id, cls.id_to_char = h.load_vocabularies()
+
+    def test_vocabulary_size_and_bijectivity(self) -> None:
+        self.assertTrue(h.check_constants_alignment())
+        self.assertEqual(len(self.char_to_id), 65)
+        self.assertEqual(len(self.id_to_char), 65)
+        self.assertEqual(set(self.id_to_char.keys()), set(range(65)))
+        self.assertEqual(set(self.char_to_id.values()), set(range(65)))
+        for ch, idx in self.char_to_id.items():
+            self.assertEqual(self.id_to_char[idx], ch)
+
+    def test_preset_prompts_are_valid(self) -> None:
+        presets = h.get_preset_prompts(self.char_to_id)
+        self.assertEqual(len(presets), 3)
+        for prompt in presets.values():
+            res = h.validate_prompt(prompt, self.char_to_id)
+            self.assertTrue(res.is_valid)
+
+    def test_backend_parameter_validation(self) -> None:
+        self.assertEqual(h.validate_model_name(" lstm "), "LSTM")
+        self.assertEqual(h.validate_model_name("GRU"), "GRU")
+        for bad_model in ("RNN", "", 123):
+            with self.assertRaises(ValueError):
+                h.validate_model_name(bad_model)  # type: ignore[arg-type]
+
+        self.assertEqual(h.validate_generation_length(50), 50)
+        self.assertEqual(h.validate_generation_length(200), 200)
+        self.assertEqual(h.validate_generation_length(500), 500)
+        for bad_len in (0, -50, 49, 501, 200.0, True):
+            with self.assertRaises(ValueError):
+                h.validate_generation_length(bad_len)
+
+        self.assertEqual(h.validate_temperature(0.2), 0.2)
+        self.assertEqual(h.validate_temperature(0.2 + 0.1), 0.3)
+        self.assertEqual(h.validate_temperature(1.5), 1.5)
+        for bad_temp in (0.0, -0.5, 0.19, 1.51, float("nan"), float("inf"), True):
+            with self.assertRaises(ValueError):
+                h.validate_temperature(bad_temp)
+
+        self.assertIsNone(h.validate_random_seed(None, use_seed=False))
+        self.assertEqual(h.validate_random_seed(42, use_seed=True), 42)
+        for bad_seed in (None, -1, True, "42"):
+            with self.assertRaises(ValueError):
+                h.validate_random_seed(bad_seed, use_seed=True)
+
+    def test_prompt_validation_and_padding(self) -> None:
+        for empty_prompt in ("", "   \n  "):
+            res = h.validate_prompt(empty_prompt, self.char_to_id)
+            self.assertFalse(res.is_valid)
+            with self.assertRaises(ValueError):
+                h.require_valid_prompt(empty_prompt, self.char_to_id)
+
+        bad_res = h.validate_prompt('Hello "12"\t!', self.char_to_id)
+        self.assertFalse(bad_res.is_valid)
+        self.assertEqual(bad_res.unsupported_chars, ['"', "1", "2", "\t"])
+        self.assertIn("1", bad_res.error_message or "")
+
+        crlf_res = h.require_valid_prompt("First Citizen:\r\nBefore we proceed", self.char_to_id)
+        self.assertEqual(crlf_res.normalized_prompt, "First Citizen:\nBefore we proceed")
+        self.assertTrue(crlf_res.is_short_prompt)
+        self.assertEqual(crlf_res.padding_chars_needed, 68)
+
+        ids = h.prepare_input_ids(crlf_res.normalized_prompt, self.char_to_id)
+        self.assertEqual(len(ids), 100)
+        self.assertEqual(ids[:68], [self.char_to_id[" "]] * 68)
+
+        long_prompt = "A" * 125
+        long_res = h.require_valid_prompt(long_prompt, self.char_to_id)
+        self.assertEqual(long_res.truncated_chars, 25)
+        self.assertEqual(len(h.prepare_input_ids(long_res.normalized_prompt, self.char_to_id)), 100)
+
+
+class TestModelsEquivalenceAndGeneration(unittest.TestCase):
+    """Tests for model loading, compiled logit equivalence, generation, and export."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.char_to_id, cls.id_to_char = h.load_vocabularies()
+        cls.lstm_model = h.load_trained_model("LSTM")
+        cls.gru_model = h.load_trained_model("GRU")
+        h.warmup_compiled_model(cls.lstm_model)
+        h.warmup_compiled_model(cls.gru_model)
+        cls.models = {"LSTM": cls.lstm_model, "GRU": cls.gru_model}
+        cls.x_test = np.load(PROJECT_ROOT / "data" / "processed" / "X_test.npy", mmap_mode="r")
+
+    def test_model_shapes_and_parameter_counts(self) -> None:
+        self.assertEqual(tuple(self.lstm_model.input_shape), (None, 100))
+        self.assertEqual(tuple(self.lstm_model.output_shape), (None, 100, 65))
+        self.assertEqual(self.lstm_model.count_params(), 148289)
+
+        self.assertEqual(tuple(self.gru_model.input_shape), (None, 100))
+        self.assertEqual(tuple(self.gru_model.output_shape), (None, 100, 65))
+        self.assertEqual(self.gru_model.count_params(), 115777)
+
+    def test_compiled_logits_numerical_equivalence(self) -> None:
+        windows = [
+            h.prepare_input_ids("To be, or not to be", self.char_to_id),
+            self.x_test[0].tolist(),
+            self.x_test[5000].tolist(),
+        ]
+        for model_name, model in self.models.items():
+            for win in windows:
+                base_logits = model(np.array([win], dtype=np.int32), training=False)[0, -1, :].numpy()
+                opt_logits = h.predict_next_logits_compiled(model, win)
+                self.assertTrue(
+                    np.allclose(base_logits, opt_logits, rtol=1e-5, atol=1e-5),
+                    f"Logits mismatch for {model_name}",
+                )
+
+    def test_optimized_generation_matches_baseline_and_reproduces(self) -> None:
+        prompt = "To be, or not to be"
+        for model_name, model in self.models.items():
+            base_res = h.generate_text_baseline(
+                model,
+                model_name,
+                prompt,
+                self.char_to_id,
+                self.id_to_char,
+                num_chars=50,
+                temperature=0.8,
+                random_seed=42,
+                use_seed=True,
+            )
+            opt_res = h.generate_text_optimized(
+                model,
+                model_name,
+                prompt,
+                self.char_to_id,
+                self.id_to_char,
+                num_chars=50,
+                temperature=0.8,
+                random_seed=42,
+                use_seed=True,
+            )
+            repeat_res = h.generate_text_with_fallback(
+                model,
+                model_name,
+                prompt,
+                self.char_to_id,
+                self.id_to_char,
+                num_chars=50,
+                temperature=0.8,
+                random_seed=42,
+                use_seed=True,
+            )
+            self.assertEqual(opt_res.full_text, base_res.full_text)
+            self.assertEqual(repeat_res.full_text, opt_res.full_text)
+            self.assertEqual(opt_res.num_chars_generated, 50)
+            self.assertTrue(opt_res.full_text.startswith(prompt))
+            self.assertTrue(set(opt_res.full_text).issubset(self.char_to_id.keys()))
+
+    def test_fallback_to_baseline_on_compiled_error(self) -> None:
+        with patch.object(h, "generate_text_optimized", side_effect=RuntimeError("Trace failure")):
+            res = h.generate_text_with_fallback(
+                self.lstm_model,
+                "LSTM",
+                "To be, or not to be",
+                self.char_to_id,
+                self.id_to_char,
+                num_chars=50,
+                temperature=0.8,
+                random_seed=42,
+                use_seed=True,
+            )
+        self.assertEqual(res.engine_used, "baseline_src_generation")
+        self.assertEqual(res.num_chars_generated, 50)
+
+    def test_evaluation_bundle_and_download_formatting(self) -> None:
+        bundle = h.load_evaluation_bundle()
+        self.assertEqual(bundle["comparison_df"].shape, (9, 3))
+        self.assertEqual(set(bundle["histories"].keys()), {"LSTM", "GRU"})
+        self.assertEqual(len(bundle["graphs"]), 11)
+        self.assertTrue(all(g["path"].is_file() for g in bundle["graphs"]))
+
+        res = h.generate_text_optimized(
+            self.lstm_model,
+            "LSTM",
+            "To be, or not to be",
+            self.char_to_id,
+            self.id_to_char,
+            num_chars=50,
+            temperature=0.8,
+            random_seed=42,
+            use_seed=True,
+        )
+        txt = h.format_generation_download_txt(res)
+        self.assertIn("Model: LSTM (LSTM_best.keras)", txt)
+        self.assertIn("Temperature: 0.8", txt)
+        self.assertIn("Generation Length: 50 characters", txt)
+        self.assertIn("Random Seed: 42", txt)
+        self.assertIn(res.full_text, txt)
+
+
+class TestStreamlitAppEndToEnd(unittest.TestCase):
+    """Headless end-to-end UI tests using Streamlit AppTest."""
+
+    def test_app_import_with_app_dir_first_in_sys_path(self) -> None:
+        """Simulate `streamlit run app/app.py` where app/ starts at sys.path[0]."""
+        import runpy
+
+        app_dir = str(PROJECT_ROOT / "app")
+        orig_path = list(sys.path)
+        try:
+            sys.path.insert(0, app_dir)
+            ns = runpy.run_path(str(PROJECT_ROOT / "app" / "app.py"), run_name="not_main")
+            self.assertIn("main", ns)
+        finally:
+            sys.path[:] = orig_path
+
+    def test_streamlit_ui_flows_and_error_handling(self) -> None:
+        app_path = str(PROJECT_ROOT / "app" / "app.py")
+        at = AppTest.from_file(app_path, default_timeout=60)
+        at.run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.title[0].value, "Text Generation Using LSTM and GRU")
+        self.assertEqual(len(at.get("arrow_vega_lite_chart")), 4)
+        total_imgs = sum(len(blk.proto.imgs) for blk in at.get("imgs"))
+        self.assertEqual(total_imgs, 11)
+
+        # Single LSTM generation
+        at.radio(key="model_mode").set_value("LSTM")
+        at.slider(key="gen_length_slider").set_value(50)
+        at.slider(key="temperature_slider").set_value(0.8)
+        at.number_input(key="seed_input").set_value(42)
+        at.button(key="generate_button").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["last_generation"]["outputs"]["LSTM"].num_chars_generated, 50)
+
+        # Compare Both + downloads
+        at.radio(key="model_mode").set_value("Compare Both").run()
+        at.button(key="generate_button").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(set(at.session_state["last_generation"]["outputs"].keys()), {"LSTM", "GRU"})
+        self.assertEqual(len(at.get("download_button")), 3)
+
+        # Invalid prompt disables generate button
+        at.text_area(key="prompt_text").set_value('Invalid "123"\t').run()
+        self.assertTrue(any("Unsupported character" in e.value for e in at.error))
+        self.assertTrue(at.button(key="generate_button").disabled)
+
+        # Graceful model-loading error handling
+        st.cache_resource.clear()
+        with patch.object(h, "load_trained_model", side_effect=FileNotFoundError("Missing file")):
+            at.text_area(key="prompt_text").set_value("To be, or not to be").run()
+            at.radio(key="model_mode").set_value("LSTM").run()
+            at.button(key="generate_button").click().run()
+        st.cache_resource.clear()
+        self.assertFalse(at.exception)
+        self.assertTrue(any("missing" in e.value.lower() for e in at.error))
+
+
+if __name__ == "__main__":
+    unittest.main()

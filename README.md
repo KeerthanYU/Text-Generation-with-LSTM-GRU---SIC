@@ -35,13 +35,19 @@ The models will learn patterns from training text and generate new text based on
 ```text
 Text-Generation-with-LSTM-GRU---SIC/
 │
+├── .streamlit/
+│   └── config.toml
+│
 ├── app/
+│   ├── __init__.py
 │   ├── app.py
 │   └── ui_helpers.py
 │
 ├── data/
 │   ├── README.md
 │   └── processed/
+│       ├── char_to_id.json
+│       └── id_to_char.json
 │
 ├── docs/
 │   ├── problem_statement.md
@@ -52,6 +58,12 @@ Text-Generation-with-LSTM-GRU---SIC/
 │   └── PROJECT_DECISIONS.md
 │
 ├── models/
+│   ├── GRU_best.keras
+│   ├── GRU_final.keras
+│   ├── GRU_history.json
+│   ├── LSTM_best.keras
+│   ├── LSTM_final.keras
+│   ├── LSTM_history.json
 │   └── README.md
 │
 ├── notebooks/
@@ -63,7 +75,9 @@ Text-Generation-with-LSTM-GRU---SIC/
 │
 ├── results/
 │   ├── comparison.csv
-│   └── graphs/
+│   ├── lstm_gru_comparison_metrics
+│   ├── lstm_gru_generation_analysis
+│   └── *.png (11 evaluation comparison charts)
 │
 ├── src/
 │   ├── data_preprocessing.py
@@ -73,7 +87,11 @@ Text-Generation-with-LSTM-GRU---SIC/
 │   ├── generation.py
 │   └── evaluation.py
 │
+├── tests/
+│   └── test_app_integration.py
+│
 ├── .gitignore
+├── requirements-ui.txt
 ├── requirements.txt
 └── README.md
 ```
@@ -143,17 +161,41 @@ source .venv/bin/activate
 
 ### 5. Install Dependencies
 
+**For running the Streamlit UI only (recommended on local Windows):**
+
+```bash
+pip install -r requirements-ui.txt
+```
+
+**For full training, preprocessing, and notebook execution:**
+
 ```bash
 pip install -r requirements.txt
 ```
 
+### 6. Launch the Streamlit Application
+
+Run from the repository root:
+
+```bash
+streamlit run app/app.py
+```
+
+The application loads the trained checkpoints (`models/LSTM_best.keras`, `models/GRU_best.keras`), vocabulary mappings (`data/processed/char_to_id.json`, `data/processed/id_to_char.json`), and evaluation artifacts (`results/`), and provides interactive single-model generation, side-by-side LSTM vs GRU comparison, and an evaluation dashboard.
+
+### 7. Run Automated Tests
+
+```bash
+python -m unittest discover -s tests -v
+```
+
 ##  Project Status
 
-**Current Stage:** Initial Repository Setup and Configuration
+**Current Stage:** Streamlit UI & Integration Implemented (Verification Completed on `feature/streamlit-ui`)
 
-The repository structure, team responsibilities, and Git development workflow have been established.
-
-Implementation, model training, evaluation, and Streamlit application development are the upcoming stages.
+- Data preprocessing pipeline, sequence preparation, and 65-character vocabulary mappings (`char_to_id.json`, `id_to_char.json`) are complete.
+- Trained LSTM (`148,289` params) and GRU (`115,777` params) checkpoints and evaluation metrics/charts are integrated.
+- The Streamlit application (`app/app.py`, `app/ui_helpers.py`) and automated integration tests (`tests/test_app_integration.py`) are implemented and verified.
 
 ---
 

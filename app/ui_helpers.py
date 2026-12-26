@@ -9,6 +9,7 @@ from pathlib import Path
 import sys
 import time
 from typing import Any
+import weakref
 
 import pandas as pd
 import streamlit as st
@@ -458,6 +459,77 @@ def get_preset_prompts(char_to_id: dict[str, int] | None = None) -> dict[str, st
     return presets
 
 
+_COMPILED_STEP_CACHE: weakref.WeakKeyDictionary[tf.keras.Model, Any] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _prepare_validated_generation_inputs(
+    model_name: str,
+    seed_text: str,
+    char_to_id: dict[str, int],
+    id_to_char: dict[int, str] | dict[str, str],
+    num_chars: int,
+    temperature: float,
+    random_seed: int | None,
+    use_seed: bool,
+) -> tuple[str, int, float, int | None, str, dict[int, str]]:
+    """Validate all parameters and normalize prompt/mappings prior to generation."""
+    canonical_name = validate_model_name(model_name)
+    valid_len, valid_temp, valid_seed = validate_generation_params(
+        num_chars=num_chars,
+        temperature=temperature,
+        random_seed=random_seed,
+        use_seed=use_seed,
+    )
+    prompt_info = require_valid_prompt(seed_text, char_to_id)
+    normalized_id_to_char = {int(k): v for k, v in id_to_char.items()}
+    return (
+        canonical_name,
+        valid_len,
+        valid_temp,
+        valid_seed,
+        prompt_info.normalized_prompt,
+        normalized_id_to_char,
+    )
+
+
+def _build_generation_result(
+    model_name: str,
+    normalized_prompt: str,
+    full_text: str,
+    char_to_id: dict[str, int],
+    num_chars_requested: int,
+    temperature: float,
+    random_seed: int | None,
+    elapsed_seconds: float,
+    engine_used: str,
+) -> GenerationResult:
+    """Package generated text, timing, and objective diversity metrics."""
+    continuation = full_text[len(normalized_prompt):]
+    metrics = evaluate_generated_text(
+        continuation_text=continuation,
+        reference_vocab=set(char_to_id.keys()),
+    )
+    chars_per_second = (len(continuation) / elapsed_seconds) if elapsed_seconds > 0 else 0.0
+
+    return GenerationResult(
+        model_name=model_name,
+        checkpoint_name=MODEL_PATHS[model_name].name,
+        prompt=normalized_prompt,
+        full_text=full_text,
+        continuation=continuation,
+        num_chars_requested=num_chars_requested,
+        num_chars_generated=len(continuation),
+        temperature=temperature,
+        random_seed=random_seed,
+        elapsed_seconds=elapsed_seconds,
+        chars_per_second=chars_per_second,
+        metrics=metrics,
+        engine_used=engine_used,
+    )
+
+
 # ==========================================
 # BASELINE TEXT GENERATION WRAPPER
 # ==========================================
@@ -476,15 +548,23 @@ def generate_text_baseline(
     """
     Validate inputs and run character generation via src.generation.generate_text.
     """
-    canonical_name = validate_model_name(model_name)
-    valid_len, valid_temp, valid_seed = validate_generation_params(
+    (
+        canonical_name,
+        valid_len,
+        valid_temp,
+        valid_seed,
+        normalized_prompt,
+        normalized_id_to_char,
+    ) = _prepare_validated_generation_inputs(
+        model_name=model_name,
+        seed_text=seed_text,
+        char_to_id=char_to_id,
+        id_to_char=id_to_char,
         num_chars=num_chars,
         temperature=temperature,
         random_seed=random_seed,
         use_seed=use_seed,
     )
-    prompt_info = require_valid_prompt(seed_text, char_to_id)
-    normalized_prompt = prompt_info.normalized_prompt
 
     if valid_seed is not None:
         tf.random.set_seed(valid_seed)
@@ -494,34 +574,178 @@ def generate_text_baseline(
         model=model,
         seed_text=normalized_prompt,
         char_to_id=char_to_id,
-        id_to_char=id_to_char,
+        id_to_char=normalized_id_to_char,
         num_chars=valid_len,
         temperature=valid_temp,
     )
     elapsed_seconds = time.perf_counter() - start_time
 
-    continuation = full_text[len(normalized_prompt):]
-    metrics = evaluate_generated_text(
-        continuation_text=continuation,
-        reference_vocab=set(char_to_id.keys()),
-    )
-    chars_per_second = (len(continuation) / elapsed_seconds) if elapsed_seconds > 0 else 0.0
-
-    return GenerationResult(
+    return _build_generation_result(
         model_name=canonical_name,
-        checkpoint_name=MODEL_PATHS[canonical_name].name,
-        prompt=normalized_prompt,
+        normalized_prompt=normalized_prompt,
         full_text=full_text,
-        continuation=continuation,
+        char_to_id=char_to_id,
         num_chars_requested=valid_len,
-        num_chars_generated=len(continuation),
         temperature=valid_temp,
         random_seed=valid_seed,
         elapsed_seconds=elapsed_seconds,
-        chars_per_second=chars_per_second,
-        metrics=metrics,
         engine_used="baseline_src_generation",
     )
+
+
+# ==========================================
+# COMPILED STATELESS GENERATION ENGINE
+# ==========================================
+
+def get_compiled_step_fn(model: tf.keras.Model):
+    """
+    Return a cached @tf.function-compiled single-step inference callable for a
+    loaded stateless (1, SEQUENCE_LENGTH) -> (1, VOCAB_SIZE) logits model.
+    """
+    cached = _COMPILED_STEP_CACHE.get(model)
+    if cached is not None:
+        return cached
+
+    @tf.function(
+        input_signature=[tf.TensorSpec(shape=(1, SEQUENCE_LENGTH), dtype=tf.int32)],
+        reduce_retracing=True,
+    )
+    def _compiled_step(window: tf.Tensor) -> tf.Tensor:
+        return model(window, training=False)[:, -1, :]
+
+    _COMPILED_STEP_CACHE[model] = _compiled_step
+    return _compiled_step
+
+
+def warmup_compiled_model(model: tf.keras.Model) -> None:
+    """Trigger graph tracing once on a zero tensor so interactive calls stay fast."""
+    step_fn = get_compiled_step_fn(model)
+    dummy_window = tf.zeros((1, SEQUENCE_LENGTH), dtype=tf.int32)
+    _ = step_fn(dummy_window)
+
+
+def predict_next_logits_compiled(
+    model: tf.keras.Model,
+    window_ids: list[int] | Any,
+) -> Any:
+    """Predict final-timestep logits (shape=(65,)) using the compiled step."""
+    step_fn = get_compiled_step_fn(model)
+    window_tensor = tf.constant([list(window_ids[-SEQUENCE_LENGTH:])], dtype=tf.int32)
+    return step_fn(window_tensor)[0].numpy()
+
+
+def generate_text_optimized(
+    model: tf.keras.Model,
+    model_name: str,
+    seed_text: str,
+    char_to_id: dict[str, int],
+    id_to_char: dict[int, str],
+    num_chars: int = DEFAULT_GEN_LENGTH,
+    temperature: float = DEFAULT_TEMPERATURE,
+    random_seed: int | None = None,
+    use_seed: bool = False,
+) -> GenerationResult:
+    """
+    Generate text using a @tf.function-compiled stateless sliding-window step
+    on the exact trained model weights, preserving bit-exact baseline logits.
+    """
+    (
+        canonical_name,
+        valid_len,
+        valid_temp,
+        valid_seed,
+        normalized_prompt,
+        normalized_id_to_char,
+    ) = _prepare_validated_generation_inputs(
+        model_name=model_name,
+        seed_text=seed_text,
+        char_to_id=char_to_id,
+        id_to_char=id_to_char,
+        num_chars=num_chars,
+        temperature=temperature,
+        random_seed=random_seed,
+        use_seed=use_seed,
+    )
+
+    input_ids = prepare_input_ids(normalized_prompt, char_to_id, SEQUENCE_LENGTH)
+    step_fn = get_compiled_step_fn(model)
+
+    if valid_seed is not None:
+        tf.random.set_seed(valid_seed)
+
+    temp_tensor = tf.constant(valid_temp, dtype=tf.float32)
+    generated_chars: list[str] = []
+
+    start_time = time.perf_counter()
+    for _ in range(valid_len):
+        window_tensor = tf.constant([input_ids[-SEQUENCE_LENGTH:]], dtype=tf.int32)
+        logits = step_fn(window_tensor)[0]
+        scaled_logits = logits / temp_tensor
+        predicted_id = int(
+            tf.random.categorical(
+                tf.expand_dims(scaled_logits, axis=0),
+                num_samples=1,
+            )[0, 0].numpy()
+        )
+        generated_chars.append(normalized_id_to_char[predicted_id])
+        input_ids.append(predicted_id)
+    elapsed_seconds = time.perf_counter() - start_time
+
+    full_text = normalized_prompt + "".join(generated_chars)
+    return _build_generation_result(
+        model_name=canonical_name,
+        normalized_prompt=normalized_prompt,
+        full_text=full_text,
+        char_to_id=char_to_id,
+        num_chars_requested=valid_len,
+        temperature=valid_temp,
+        random_seed=valid_seed,
+        elapsed_seconds=elapsed_seconds,
+        engine_used="compiled_tf_function",
+    )
+
+
+def generate_text_with_fallback(
+    model: tf.keras.Model,
+    model_name: str,
+    seed_text: str,
+    char_to_id: dict[str, int],
+    id_to_char: dict[int, str],
+    num_chars: int = DEFAULT_GEN_LENGTH,
+    temperature: float = DEFAULT_TEMPERATURE,
+    random_seed: int | None = None,
+    use_seed: bool = False,
+) -> GenerationResult:
+    """
+    Run compiled generation and fall back to baseline src.generation if TF graph
+    compilation encounters a runtime failure (never swallowing validation errors).
+    """
+    try:
+        return generate_text_optimized(
+            model=model,
+            model_name=model_name,
+            seed_text=seed_text,
+            char_to_id=char_to_id,
+            id_to_char=id_to_char,
+            num_chars=num_chars,
+            temperature=temperature,
+            random_seed=random_seed,
+            use_seed=use_seed,
+        )
+    except ValueError:
+        raise
+    except Exception:
+        return generate_text_baseline(
+            model=model,
+            model_name=model_name,
+            seed_text=seed_text,
+            char_to_id=char_to_id,
+            id_to_char=id_to_char,
+            num_chars=num_chars,
+            temperature=temperature,
+            random_seed=random_seed,
+            use_seed=use_seed,
+        )
 
 
 # ==========================================
@@ -654,8 +878,10 @@ def cached_load_vocabularies() -> tuple[dict[str, int], dict[int, str]]:
 
 @st.cache_resource(show_spinner="Loading trained model...")
 def cached_load_model(model_name: str) -> tf.keras.Model:
-    """Streamlit-cached loader for LSTM_best.keras or GRU_best.keras."""
-    return load_trained_model(model_name)
+    """Streamlit-cached loader for LSTM_best.keras or GRU_best.keras with graph warmup."""
+    model = load_trained_model(model_name)
+    warmup_compiled_model(model)
+    return model
 
 
 @st.cache_data(show_spinner=False)
