@@ -242,6 +242,21 @@ class TestStreamlitAppEndToEnd(unittest.TestCase):
         self.assertEqual(at.session_state["nav_page"], "New Generation")
         self.assertTrue(any("Generate character-level text" in md.value for md in at.markdown))
 
+        # Verify custom CSS is inside a valid <style> block without indented code-block markdown or escapes
+        css_blocks = [md for md in at.markdown if "<style>" in md.value]
+        self.assertEqual(len(css_blocks), 1)
+        css_body = css_blocks[0].value
+        self.assertTrue(css_blocks[0].allow_html)
+        self.assertTrue(css_body.startswith("<style>") and css_body.endswith("</style>"))
+        self.assertFalse(any(line.startswith("    ") for line in css_body.splitlines()))
+        self.assertFalse(any(esc in css_body for esc in (r"\*", r"\_", r"\:")))
+        link_blocks = [md for md in at.markdown if "<link " in md.value]
+        self.assertEqual(len(link_blocks), 1)
+        self.assertTrue(link_blocks[0].allow_html)
+        self.assertFalse(any(line.startswith("    ") for line in link_blocks[0].value.splitlines()))
+        self.assertEqual(len(at.get("text")), 0)
+        self.assertEqual(len(at.get("code")), 0)
+
         # Click starter prompt chip on welcome screen
         at.button(key="welcome_preset_1").click().run()
         self.assertEqual(at.session_state["prompt_text"], "First Citizen:\nBefore we proceed")
