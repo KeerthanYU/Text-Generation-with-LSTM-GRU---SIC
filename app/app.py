@@ -410,13 +410,17 @@ def _inject_gemini_css() -> None:
             border-left: 1px solid #DDE3EA;
             padding-left: 1.15rem;
         }
-        @media (max-width: 768px) {
+        @media (max-width: 900px) {
             .compare-col-divider {
                 border-left: none;
                 border-top: 1px solid #DDE3EA;
                 padding-left: 0;
                 padding-top: 1rem;
                 margin-top: 0.5rem;
+            }
+            .st-key-model_mode [role="radiogroup"] {
+                flex-wrap: wrap;
+                border-radius: 16px;
             }
         }
 
@@ -456,6 +460,26 @@ def _inject_gemini_css() -> None:
         .st-key-prompt_composer button[kind="primary"]:disabled {
             background-color: #E4EAF2 !important;
             color: #5F6368 !important;
+        }
+        .st-key-model_mode [role="radiogroup"] {
+            background-color: #F0F4F9;
+            border: 1px solid #DDE3EA;
+            border-radius: 999px;
+            padding: 3px 6px;
+            gap: 2px;
+        }
+        .st-key-model_mode [role="radiogroup"] label {
+            border-radius: 999px;
+            padding: 0.2rem 0.55rem;
+            margin: 0 !important;
+            accent-color: #0B57D0;
+            transition: background-color 0.15s ease;
+        }
+        .st-key-model_mode [role="radiogroup"] label:has(input:checked) {
+            background-color: #FFFFFF;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+            font-weight: 600;
+            color: #0B57D0;
         }
 
         /* Page headings & tabular numerical typography */
@@ -604,9 +628,9 @@ def _restore_history_turn(turn_index: int) -> None:
         st.session_state["use_seed_checkbox"] = False
 
 
-def _apply_starter_prompt(prompt_value: str) -> None:
-    """Populate the prompt composer from a starter suggestion chip."""
-    st.session_state["prompt_text"] = prompt_value
+def _apply_starter_prompt(prompt_key: str, prompt_value: str) -> None:
+    """Populate a prompt text area from a starter suggestion chip."""
+    st.session_state[prompt_key] = prompt_value
 
 
 def _randomize_seed(seed_key: str, toggle_key: str) -> None:
@@ -927,10 +951,6 @@ def _render_prompt_composer(
         prompt_status = validate_prompt(prompt_text, char_to_id)
         if not prompt_status.is_valid:
             st.error(prompt_status.error_message)
-            st.markdown(
-                f'<div class="validation-warn-box">{html.escape(prompt_status.error_message or "")}</div>',
-                unsafe_allow_html=True,
-            )
         elif prompt_status.is_short_prompt:
             st.caption(
                 f"{prompt_status.char_count} chars · left-padded with "
@@ -943,19 +963,16 @@ def _render_prompt_composer(
 
         c_mode, c_params, c_send = st.columns([2.4, 2.2, 1.1], vertical_alignment="center")
         with c_mode:
-            selected_raw = st.segmented_control(
-                "Model",
-                options=["LSTM", "GRU", "Compare Both"],
-                selection_mode="single",
-                key="model_mode",
-                label_visibility="collapsed",
-                width="stretch",
+            mode = str(
+                st.radio(
+                    "Model",
+                    options=["LSTM", "GRU", "Compare Both"],
+                    horizontal=True,
+                    key="model_mode",
+                    label_visibility="collapsed",
+                )
             )
-            if selected_raw is None:
-                mode = str(st.session_state.get("model_mode_last", "LSTM"))
-            else:
-                mode = str(selected_raw)
-                st.session_state["model_mode_last"] = mode
+            st.session_state["model_mode_last"] = mode
 
         with c_params:
             cur_temp = float(st.session_state.get("temperature_slider", DEFAULT_TEMPERATURE))
