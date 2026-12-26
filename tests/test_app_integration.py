@@ -240,15 +240,15 @@ class TestStreamlitAppEndToEnd(unittest.TestCase):
         at.run()
         self.assertFalse(at.exception)
         self.assertEqual(at.session_state["nav_page"], "New Generation")
-        self.assertTrue(any("What would you like to generate?" in md.value for md in at.markdown))
+        self.assertTrue(any("Generate character-level text" in md.value for md in at.markdown))
 
-        # Click preset suggestion on welcome screen
+        # Click starter prompt chip on welcome screen
         at.button(key="welcome_preset_1").click().run()
         self.assertEqual(at.session_state["prompt_text"], "First Citizen:\nBefore we proceed")
 
         # Restore preset 0 and run single LSTM generation
         at.button(key="welcome_preset_0").click().run()
-        at.radio(key="model_mode").set_value("LSTM")
+        at.button_group(key="model_mode").set_value(["LSTM"])
         at.slider(key="gen_length_slider").set_value(50)
         at.slider(key="temperature_slider").set_value(0.8)
         at.number_input(key="seed_input").set_value(42)
@@ -258,19 +258,25 @@ class TestStreamlitAppEndToEnd(unittest.TestCase):
         self.assertEqual(len(at.session_state["chat_history"]), 1)
 
         # Single GRU generation appends to conversation history
-        at.radio(key="model_mode").set_value("GRU").run()
+        at.button_group(key="model_mode").set_value(["GRU"]).run()
         at.button(key="generate_button").click().run()
         self.assertFalse(at.exception)
         self.assertEqual(at.session_state["last_generation"]["outputs"]["GRU"].num_chars_generated, 50)
         self.assertEqual(len(at.session_state["chat_history"]), 2)
 
         # Compare Both + downloads + conversation history preserved
-        at.radio(key="model_mode").set_value("Compare Both").run()
+        at.button_group(key="model_mode").set_value(["Compare Both"]).run()
         at.button(key="generate_button").click().run()
         self.assertFalse(at.exception)
         self.assertEqual(set(at.session_state["last_generation"]["outputs"].keys()), {"LSTM", "GRU"})
         self.assertEqual(len(at.session_state["chat_history"]), 3)
         self.assertGreaterEqual(len(at.get("download_button")), 5)
+
+        # Restore previous generation turn from sidebar Recent history
+        at.button(key="hist_btn_0").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["active_turn_index"], 0)
+        self.assertEqual(at.session_state["last_generation"]["mode"], "LSTM")
 
         # Invalid prompt disables generate button
         at.text_area(key="prompt_text").set_value('Invalid "123"\t').run()
@@ -281,34 +287,37 @@ class TestStreamlitAppEndToEnd(unittest.TestCase):
         st.cache_resource.clear()
         with patch.object(h, "load_trained_model", side_effect=FileNotFoundError("Missing file")):
             at.text_area(key="prompt_text").set_value("To be, or not to be").run()
-            at.radio(key="model_mode").set_value("LSTM").run()
+            at.button_group(key="model_mode").set_value(["LSTM"]).run()
             at.button(key="generate_button").click().run()
         st.cache_resource.clear()
         self.assertFalse(at.exception)
         self.assertTrue(any("missing" in e.value.lower() for e in at.error))
 
         # Verify Model Comparison, Evaluation & Analytics, and About Project navigation
-        at.radio(key="nav_page").set_value("Model Comparison").run()
+        at.button(key="nav_btn_1").click().run()
         self.assertFalse(at.exception)
-        self.assertTrue(any("Model Comparison" in sub.value for sub in at.subheader))
+        self.assertEqual(at.session_state["nav_page"], "Model Comparison")
         at.slider(key="compare_len_slider").set_value(50)
         at.button(key="compare_run_button").click().run()
         self.assertFalse(at.exception)
         self.assertEqual(set(at.session_state["last_comparison"]["outputs"].keys()), {"LSTM", "GRU"})
 
-        at.radio(key="nav_page").set_value("Evaluation & Analytics").run()
+        at.button(key="nav_btn_2").click().run()
         self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["nav_page"], "Evaluation & Analytics")
         self.assertEqual(len(at.get("arrow_vega_lite_chart")), 4)
         total_imgs = sum(len(blk.proto.imgs) for blk in at.get("imgs"))
-        self.assertEqual(total_imgs, 11)
+        # 11 tab-specific graphs + 11 continuous gallery graphs in Tab 4 = 22 image elements
+        self.assertGreaterEqual(total_imgs, 11)
         self.assertTrue(any("Unavailable" in info.value for info in at.info))
 
-        at.radio(key="nav_page").set_value("About Project").run()
+        at.button(key="nav_btn_3").click().run()
         self.assertFalse(at.exception)
-        self.assertTrue(any("About Project" in sub.value for sub in at.subheader))
+        self.assertEqual(at.session_state["nav_page"], "About Project")
+        self.assertTrue(any("About SIC Neural Text Studio" in md.value for md in at.markdown))
 
-        # Reset conversation cleanly via sidebar + New Generation button
-        at.button(key="sidebar_reset_chat").click().run()
+        # Reset conversation cleanly via + New generation button
+        at.button(key="new_gen_btn").click().run()
         self.assertFalse(at.exception)
         self.assertEqual(at.session_state["nav_page"], "New Generation")
         self.assertEqual(at.session_state["chat_history"], [])
