@@ -1,1 +1,3 @@
 model,training_loss,validation_loss,training_accuracy,validation_accuracy,perplexity,training_time
+LSTM,1.277461767,1.537558436,0.608010531,0.552681029,6.263516890,443
+GRU,1.303172112,1.545537591,0.602792263,0.550141931,5.945059788,392
