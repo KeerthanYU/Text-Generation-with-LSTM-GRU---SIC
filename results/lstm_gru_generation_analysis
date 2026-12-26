@@ -1,0 +1,153 @@
+{
+    "experiments": {
+        "0.5": {
+            "prompt_1": {
+                "seed_text": "To be, or not to be",
+                "LSTM": {
+                    "generated_text": "To be, or not to be put the bloody of the world o",
+                    "metrics": {
+                        "unique_chars": 14,
+                        "word_count": 7,
+                        "type_token_ratio": 0.8571428571428571,
+                        "repetition_rate_3gram": 0.1071428571428571,
+                        "in_vocab_char_ratio": 1.0,
+                        "known_word_ratio": 1.0,
+                        "generation_seconds": 18.06338809999579
+                    }
+                },
+                "GRU": {
+                    "generated_text": "To be, or not to be strength of this more with a ",
+                    "metrics": {
+                        "unique_chars": 14,
+                        "word_count": 6,
+                        "type_token_ratio": 1.0,
+                        "repetition_rate_3gram": 0.0357142857142857,
+                        "in_vocab_char_ratio": 1.0,
+                        "known_word_ratio": 1.0,
+                        "generation_seconds": 22.334377400002268
+                    }
+                }
+            }
+        },
+        "1.0": {
+            "prompt_1": {
+                "seed_text": "To be, or not to be",
+                "LSTM": {
+                    "generated_text": "To be, or not to be banishment rejoicimsh'd heart",
+                    "metrics": {
+                        "unique_chars": 16,
+                        "word_count": 3,
+                        "type_token_ratio": 1.0,
+                        "repetition_rate_3gram": 0.0,
+                        "in_vocab_char_ratio": 1.0,
+                        "known_word_ratio": 0.6666666666666666,
+                        "generation_seconds": 12.9680309999967
+                    }
+                },
+                "GRU": {
+                    "generated_text": "To be, or not to be banishment of a mooth. I did ",
+                    "metrics": {
+                        "unique_chars": 15,
+                        "word_count": 6,
+                        "type_token_ratio": 1.0,
+                        "repetition_rate_3gram": 0.0,
+                        "in_vocab_char_ratio": 1.0,
+                        "known_word_ratio": 0.8333333333333334,
+                        "generation_seconds": 19.341633700001694
+                    }
+                }
+            }
+        },
+        "1.5": {
+            "prompt_1": {
+                "seed_text": "To be, or not to be",
+                "LSTM": {
+                    "generated_text": "To be, or not to been wish'd.\nDUCHESS: Nay's appa",
+                    "metrics": {
+                        "unique_chars": 22,
+                        "word_count": 5,
+                        "type_token_ratio": 1.0,
+                        "repetition_rate_3gram": 0.0,
+                        "in_vocab_char_ratio": 1.0,
+                        "known_word_ratio": 0.2,
+                        "generation_seconds": 13.319463699997868
+                    }
+                },
+                "GRU": {
+                    "generated_text": "To be, or not to beforquionburizen Thus Wangrate ",
+                    "metrics": {
+                        "unique_chars": 18,
+                        "word_count": 3,
+                        "type_token_ratio": 1.0,
+                        "repetition_rate_3gram": 0.0,
+                        "in_vocab_char_ratio": 1.0,
+                        "known_word_ratio": 0.3333333333333333,
+                        "generation_seconds": 19.54848089999723
+                    }
+                }
+            }
+        }
+    },
+    "summary_by_temperature": {
+        "0.5": {
+            "LSTM": {
+                "unique_chars": 14.0,
+                "word_count": 7.0,
+                "type_token_ratio": 0.8571428571428571,
+                "repetition_rate_3gram": 0.1071428571428571,
+                "in_vocab_char_ratio": 1.0,
+                "known_word_ratio": 1.0,
+                "generation_seconds": 18.06338809999579
+            },
+            "GRU": {
+                "unique_chars": 14.0,
+                "word_count": 6.0,
+                "type_token_ratio": 1.0,
+                "repetition_rate_3gram": 0.0357142857142857,
+                "in_vocab_char_ratio": 1.0,
+                "known_word_ratio": 1.0,
+                "generation_seconds": 22.334377400002268
+            }
+        },
+        "1.0": {
+            "LSTM": {
+                "unique_chars": 16.0,
+                "word_count": 3.0,
+                "type_token_ratio": 1.0,
+                "repetition_rate_3gram": 0.0,
+                "in_vocab_char_ratio": 1.0,
+                "known_word_ratio": 0.6666666666666666,
+                "generation_seconds": 12.9680309999967
+            },
+            "GRU": {
+                "unique_chars": 15.0,
+                "word_count": 6.0,
+                "type_token_ratio": 1.0,
+                "repetition_rate_3gram": 0.0,
+                "in_vocab_char_ratio": 1.0,
+                "known_word_ratio": 0.8333333333333334,
+                "generation_seconds": 19.341633700001694
+            }
+        },
+        "1.5": {
+            "LSTM": {
+                "unique_chars": 22.0,
+                "word_count": 5.0,
+                "type_token_ratio": 1.0,
+                "repetition_rate_3gram": 0.0,
+                "in_vocab_char_ratio": 1.0,
+                "known_word_ratio": 0.2,
+                "generation_seconds": 13.319463699997868
+            },
+            "GRU": {
+                "unique_chars": 18.0,
+                "word_count": 3.0,
+                "type_token_ratio": 1.0,
+                "repetition_rate_3gram": 0.0,
+                "in_vocab_char_ratio": 1.0,
+                "known_word_ratio": 0.3333333333333333,
+                "generation_seconds": 19.54848089999723
+            }
+        }
+    }
+}
