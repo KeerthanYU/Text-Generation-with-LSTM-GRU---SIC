@@ -18,8 +18,8 @@ env/
 
 # Raw and processed datasets
 data/raw/
-data/processed/*
-!data/processed/.gitkeep
+# Large processed datasets
+data/processed/*.npy
 
 # Trained models
 models/*
@@ -46,3 +46,10 @@ results/*.jpg
 # OS
 .DS_Store
 Thumbs.db
+
+
+# Allow trained LSTM and GRU artifacts
+!models/
+!models/README.md
+!models/*.keras
+!models/*_history.json
