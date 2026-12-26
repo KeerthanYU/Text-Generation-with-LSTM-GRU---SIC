@@ -1,1 +1,10 @@
-model,training_loss,validation_loss,training_accuracy,validation_accuracy,perplexity,training_time
+Metric,LSTM,GRU
+Training loss,1.3578 (best epoch 2),1.4924 (best epoch 1)
+Validation loss,1.5376 (epoch 2),1.5455 (epoch 1)
+Test loss,1.8347,1.7826
+Test accuracy,0.5032,0.5032
+Perplexity,6.2635,5.9451
+Training time,Unavailable,Unavailable
+Total parameters,"148,289","115,777"
+Model file size,"1.726 MB (1,810,184 bytes)","1.354 MB (1,420,032 bytes)"
+Inference time,175.11 s eval | 1096.87 ms/batch (128 seqs),141.18 s eval | 1348.23 ms/batch (128 seqs)
