@@ -1,0 +1,673 @@
+"""Shared backend helpers for the Shakespeare LSTM vs GRU Streamlit app."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import json
+import math
+from pathlib import Path
+import sys
+import time
+from typing import Any
+
+import pandas as pd
+import streamlit as st
+import tensorflow as tf
+
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+def ensure_project_root_on_sys_path() -> Path:
+    """Ensure the repository root is on sys.path for src.* and app.* imports."""
+    root_str = str(PROJECT_ROOT)
+    if root_str not in sys.path:
+        sys.path.insert(0, root_str)
+    return PROJECT_ROOT
+
+
+ensure_project_root_on_sys_path()
+
+from src.evaluation import (  # noqa: E402
+    DEFAULT_SEED_PROMPTS,
+    SEQUENCE_LENGTH as EVAL_SEQUENCE_LENGTH,
+    VOCAB_SIZE as EVAL_VOCAB_SIZE,
+    evaluate_generated_text,
+    load_training_history,
+    load_vocabulary,
+    summarize_history,
+)
+from src.generation import SEQUENCE_LENGTH as GEN_SEQUENCE_LENGTH, generate_text  # noqa: E402
+
+
+# ==========================================
+# PATHS & MODEL / UI CONFIGURATION
+# ==========================================
+
+DATA_PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
+CHAR_TO_ID_PATH = DATA_PROCESSED_DIR / "char_to_id.json"
+ID_TO_CHAR_PATH = DATA_PROCESSED_DIR / "id_to_char.json"
+
+MODELS_DIR = PROJECT_ROOT / "models"
+RESULTS_DIR = PROJECT_ROOT / "results"
+
+MODEL_PATHS: dict[str, Path] = {
+    "LSTM": MODELS_DIR / "LSTM_best.keras",
+    "GRU": MODELS_DIR / "GRU_best.keras",
+}
+
+HISTORY_PATHS: dict[str, Path] = {
+    "LSTM": MODELS_DIR / "LSTM_history.json",
+    "GRU": MODELS_DIR / "GRU_history.json",
+}
+
+COMPARISON_CSV_PATH = RESULTS_DIR / "comparison.csv"
+COMPARISON_METRICS_PATH = RESULTS_DIR / "lstm_gru_comparison_metrics"
+GENERATION_ANALYSIS_PATH = RESULTS_DIR / "lstm_gru_generation_analysis"
+
+VOCAB_SIZE = 65
+SEQUENCE_LENGTH = 100
+
+MIN_GEN_LENGTH = 50
+DEFAULT_GEN_LENGTH = 200
+MAX_GEN_LENGTH = 500
+STEP_GEN_LENGTH = 50
+
+MIN_TEMPERATURE = 0.2
+DEFAULT_TEMPERATURE = 0.8
+MAX_TEMPERATURE = 1.5
+STEP_TEMPERATURE = 0.1
+
+DEFAULT_RANDOM_SEED = 42
+MAX_RANDOM_SEED = 2**31 - 1
+
+RESULT_GRAPH_SPECS: list[dict[str, str]] = [
+    {
+        "filename": "test_loss_comparison.png",
+        "title": "Test Loss Comparison",
+        "category": "Test Performance",
+        "caption": "Lower sparse categorical cross-entropy indicates better generalization on 110,717 test sequences.",
+    },
+    {
+        "filename": "test_accuracy_comparison.png",
+        "title": "Test Accuracy Comparison",
+        "category": "Test Performance",
+        "caption": "Character-level accuracy evaluated on the held-out test split.",
+    },
+    {
+        "filename": "perplexity_comparison.png",
+        "title": "Perplexity Comparison",
+        "category": "Test Performance",
+        "caption": "Perplexity = exp(test_loss); lower perplexity indicates higher next-character confidence.",
+    },
+    {
+        "filename": "parameter_comparison.png",
+        "title": "Parameter Count Comparison",
+        "category": "Efficiency & Size",
+        "caption": "GRU uses 115,777 trainable parameters compared to 148,289 for LSTM (21.92% reduction).",
+    },
+    {
+        "filename": "model_file_size_comparison.png",
+        "title": "Saved Model File Size (.keras)",
+        "category": "Efficiency & Size",
+        "caption": "Disk footprint of the saved Keras checkpoints.",
+    },
+    {
+        "filename": "inference_time_comparison.png",
+        "title": "Test Set Evaluation Time",
+        "category": "Efficiency & Size",
+        "caption": "Wall-clock CPU evaluation duration over 110,717 test sequences.",
+    },
+    {
+        "filename": "training_loss_comparison.png",
+        "title": "Training Loss Across Epochs",
+        "category": "Training Dynamics",
+        "caption": "Epoch-by-epoch training loss from LSTM_history.json and GRU_history.json.",
+    },
+    {
+        "filename": "validation_loss_comparison.png",
+        "title": "Validation Loss Across Epochs",
+        "category": "Training Dynamics",
+        "caption": "Epoch-by-epoch validation loss highlighting best checkpoints (Epoch 2 for LSTM, Epoch 1 for GRU).",
+    },
+    {
+        "filename": "train_val_loss_curves.png",
+        "title": "Training vs Validation Loss (Overfitting Check)",
+        "category": "Training Dynamics",
+        "caption": "Comparison of training and validation loss curves across early-stopped epochs.",
+    },
+    {
+        "filename": "train_val_accuracy_curves.png",
+        "title": "Training vs Validation Accuracy Curves",
+        "category": "Training Dynamics",
+        "caption": "Character-level training and validation accuracy progression.",
+    },
+    {
+        "filename": "generation_diversity_comparison.png",
+        "title": "Text Generation Diversity Across Temperatures",
+        "category": "Generation Behavior",
+        "caption": "Type-Token Ratio (TTR) and 3-gram repetition rate across temperatures 0.5, 1.0, and 1.5.",
+    },
+]
+
+
+# ==========================================
+# STRUCTURED RESULT DATACLASSES
+# ==========================================
+
+@dataclass(frozen=True)
+class PromptValidationResult:
+    """Validation outcome and sequence window metadata for a user seed prompt."""
+
+    is_valid: bool
+    normalized_prompt: str
+    unsupported_chars: list[str]
+    error_message: str | None
+    char_count: int
+    is_short_prompt: bool
+    padding_chars_needed: int
+    truncated_chars: int
+
+
+@dataclass(frozen=True)
+class GenerationResult:
+    """Structured output and quantitative metrics from a single generation run."""
+
+    model_name: str
+    checkpoint_name: str
+    prompt: str
+    full_text: str
+    continuation: str
+    num_chars_requested: int
+    num_chars_generated: int
+    temperature: float
+    random_seed: int | None
+    elapsed_seconds: float
+    chars_per_second: float
+    metrics: dict[str, Any]
+    engine_used: str
+
+
+# ==========================================
+# VALIDATION HELPERS
+# ==========================================
+
+def validate_model_name(model_name: str) -> str:
+    """Validate and normalize a model identifier to 'LSTM' or 'GRU'."""
+    if not isinstance(model_name, str):
+        raise ValueError(f"Model name must be a string, got {type(model_name).__name__}.")
+    normalized = model_name.strip().upper()
+    if normalized not in MODEL_PATHS:
+        supported = ", ".join(MODEL_PATHS.keys())
+        raise ValueError(f"Unsupported model {model_name!r}. Choose one of: {supported}.")
+    return normalized
+
+
+def validate_generation_length(num_chars: Any) -> int:
+    """Validate requested generation length against project UI/backend bounds."""
+    if isinstance(num_chars, bool) or not isinstance(num_chars, int):
+        raise ValueError(
+            f"Generation length must be an integer between {MIN_GEN_LENGTH} and {MAX_GEN_LENGTH}."
+        )
+    if num_chars < MIN_GEN_LENGTH or num_chars > MAX_GEN_LENGTH:
+        raise ValueError(
+            f"Generation length ({num_chars}) must be between {MIN_GEN_LENGTH} and {MAX_GEN_LENGTH}."
+        )
+    return num_chars
+
+
+def validate_temperature(temperature: Any) -> float:
+    """Validate temperature against project bounds [0.2, 1.5]."""
+    if isinstance(temperature, bool) or not isinstance(temperature, (int, float)):
+        raise ValueError(
+            f"Temperature must be a number between {MIN_TEMPERATURE} and {MAX_TEMPERATURE}."
+        )
+    value = float(temperature)
+    if not math.isfinite(value):
+        raise ValueError("Temperature must be a finite number.")
+    eps = 1e-9
+    if value < MIN_TEMPERATURE - eps or value > MAX_TEMPERATURE + eps:
+        raise ValueError(
+            f"Temperature ({value}) must be between {MIN_TEMPERATURE} and {MAX_TEMPERATURE}."
+        )
+    # Clamp tiny floating-point slider drift cleanly inside [0.2, 1.5].
+    clamped = min(max(value, MIN_TEMPERATURE), MAX_TEMPERATURE)
+    return round(clamped, 4)
+
+
+def validate_random_seed(random_seed: Any, use_seed: bool = False) -> int | None:
+    """Validate optional reproducibility seed."""
+    if not use_seed and random_seed is None:
+        return None
+    if random_seed is None:
+        raise ValueError("Random seed cannot be None when reproducibility is enabled.")
+    if isinstance(random_seed, bool) or not isinstance(random_seed, int):
+        raise ValueError("Random seed must be a non-negative integer.")
+    if random_seed < 0 or random_seed > MAX_RANDOM_SEED:
+        raise ValueError(f"Random seed must be between 0 and {MAX_RANDOM_SEED}.")
+    return random_seed
+
+
+def validate_generation_params(
+    num_chars: Any,
+    temperature: Any,
+    random_seed: Any = None,
+    use_seed: bool = False,
+) -> tuple[int, float, int | None]:
+    """Validate all generation parameters consistently in backend helpers."""
+    valid_len = validate_generation_length(num_chars)
+    valid_temp = validate_temperature(temperature)
+    valid_seed = validate_random_seed(random_seed, use_seed=use_seed)
+    return valid_len, valid_temp, valid_seed
+
+
+def normalize_prompt(seed_text: str) -> str:
+    """Normalize Windows CRLF line endings to LF without altering any other character."""
+    if not isinstance(seed_text, str):
+        raise ValueError(f"Seed prompt must be a string, got {type(seed_text).__name__}.")
+    return seed_text.replace("\r\n", "\n")
+
+
+def _format_unsupported_char(ch: str) -> str:
+    """Return a clear, user-readable label for an unsupported character."""
+    special_names = {
+        "\r": "\\r (carriage return)",
+        "\t": "\\t (tab)",
+    }
+    if ch in special_names:
+        return special_names[ch]
+    return repr(ch)
+
+
+def validate_prompt(seed_text: str, char_to_id: dict[str, int]) -> PromptValidationResult:
+    """
+    Validate a user prompt against the 65-character vocabulary without silently
+    removing or substituting unsupported characters (aside from \\r\\n -> \\n).
+    """
+    if not isinstance(seed_text, str):
+        return PromptValidationResult(
+            is_valid=False,
+            normalized_prompt="",
+            unsupported_chars=[],
+            error_message="Prompt must be a text string.",
+            char_count=0,
+            is_short_prompt=True,
+            padding_chars_needed=SEQUENCE_LENGTH,
+            truncated_chars=0,
+        )
+
+    normalized = normalize_prompt(seed_text)
+    char_count = len(normalized)
+
+    if not normalized or not normalized.strip():
+        return PromptValidationResult(
+            is_valid=False,
+            normalized_prompt=normalized,
+            unsupported_chars=[],
+            error_message="Prompt cannot be empty or contain only whitespace.",
+            char_count=char_count,
+            is_short_prompt=True,
+            padding_chars_needed=max(0, SEQUENCE_LENGTH - char_count),
+            truncated_chars=0,
+        )
+
+    seen: set[str] = set()
+    unsupported: list[str] = []
+    for ch in normalized:
+        if ch not in char_to_id and ch not in seen:
+            seen.add(ch)
+            unsupported.append(ch)
+
+    if unsupported:
+        formatted = ", ".join(_format_unsupported_char(ch) for ch in unsupported)
+        return PromptValidationResult(
+            is_valid=False,
+            normalized_prompt=normalized,
+            unsupported_chars=unsupported,
+            error_message=(
+                f"Unsupported character(s) found in prompt: {formatted}. "
+                "Please edit the prompt to use only supported characters "
+                "(A-Z, a-z, space, newline, '3', and punctuation ! $ & ' , - . : ; ?)."
+            ),
+            char_count=char_count,
+            is_short_prompt=char_count < SEQUENCE_LENGTH,
+            padding_chars_needed=max(0, SEQUENCE_LENGTH - char_count),
+            truncated_chars=max(0, char_count - SEQUENCE_LENGTH),
+        )
+
+    return PromptValidationResult(
+        is_valid=True,
+        normalized_prompt=normalized,
+        unsupported_chars=[],
+        error_message=None,
+        char_count=char_count,
+        is_short_prompt=char_count < SEQUENCE_LENGTH,
+        padding_chars_needed=max(0, SEQUENCE_LENGTH - char_count),
+        truncated_chars=max(0, char_count - SEQUENCE_LENGTH),
+    )
+
+
+def require_valid_prompt(seed_text: str, char_to_id: dict[str, int]) -> PromptValidationResult:
+    """Validate prompt and raise ValueError with detailed diagnostics if invalid."""
+    result = validate_prompt(seed_text, char_to_id)
+    if not result.is_valid:
+        raise ValueError(result.error_message or "Invalid prompt.")
+    return result
+
+
+def prepare_input_ids(
+    normalized_prompt: str,
+    char_to_id: dict[str, int],
+    sequence_length: int = SEQUENCE_LENGTH,
+) -> list[int]:
+    """
+    Encode a validated prompt to a fixed-length sequence of integer IDs
+    using the exact left-space padding and tail truncation logic of src/generation.py.
+    """
+    if " " not in char_to_id:
+        raise ValueError("Space character ' ' is required in char_to_id for left-padding.")
+
+    input_ids = [char_to_id[ch] for ch in normalized_prompt]
+    input_ids = input_ids[-sequence_length:]
+    if len(input_ids) < sequence_length:
+        pad_id = char_to_id[" "]
+        input_ids = [pad_id] * (sequence_length - len(input_ids)) + input_ids
+    return input_ids
+
+
+# ==========================================
+# VOCABULARY & MODEL LOADING
+# ==========================================
+
+def load_vocabularies(
+    char_to_id_path: Path = CHAR_TO_ID_PATH,
+    id_to_char_path: Path = ID_TO_CHAR_PATH,
+) -> tuple[dict[str, int], dict[int, str]]:
+    """
+    Load and verify the 65-character vocabulary mappings from disk.
+    Reuses src.evaluation.load_vocabulary and enforces strict bijectivity checks.
+    """
+    c2i_path = Path(char_to_id_path)
+    i2c_path = Path(id_to_char_path)
+    if not c2i_path.is_file():
+        raise FileNotFoundError(f"char_to_id mapping file not found: {c2i_path}")
+    if not i2c_path.is_file():
+        raise FileNotFoundError(f"id_to_char mapping file not found: {i2c_path}")
+
+    char_to_id, id_to_char = load_vocabulary(c2i_path, i2c_path)
+
+    if len(char_to_id) != VOCAB_SIZE or len(id_to_char) != VOCAB_SIZE:
+        raise ValueError(
+            f"Expected vocabulary size {VOCAB_SIZE}, got "
+            f"char_to_id={len(char_to_id)}, id_to_char={len(id_to_char)}."
+        )
+
+    expected_ids = set(range(VOCAB_SIZE))
+    if set(id_to_char.keys()) != expected_ids:
+        raise ValueError("id_to_char keys do not form contiguous integers 0..64.")
+    if set(char_to_id.values()) != expected_ids:
+        raise ValueError("char_to_id values do not form contiguous integers 0..64.")
+
+    for ch, idx in char_to_id.items():
+        if id_to_char.get(idx) != ch:
+            raise ValueError(
+                f"Vocabulary inverse mismatch for character {ch!r} -> {idx} -> {id_to_char.get(idx)!r}."
+            )
+
+    if " " not in char_to_id:
+        raise ValueError("Vocabulary is missing space character ' ' needed for padding.")
+
+    return char_to_id, id_to_char
+
+
+def load_trained_model(model_name: str) -> tf.keras.Model:
+    """
+    Load a trained best inference checkpoint (compile=False) and verify its I/O shapes.
+    """
+    canonical_name = validate_model_name(model_name)
+    model_path = MODEL_PATHS[canonical_name]
+    if not model_path.is_file():
+        raise FileNotFoundError(f"{canonical_name} checkpoint not found: {model_path}")
+
+    model = tf.keras.models.load_model(str(model_path), compile=False)
+
+    expected_in = (None, SEQUENCE_LENGTH)
+    expected_out = (None, SEQUENCE_LENGTH, VOCAB_SIZE)
+    if tuple(model.input_shape) != expected_in:
+        raise ValueError(
+            f"{canonical_name} input_shape mismatch: expected {expected_in}, got {model.input_shape}."
+        )
+    if tuple(model.output_shape) != expected_out:
+        raise ValueError(
+            f"{canonical_name} output_shape mismatch: expected {expected_out}, got {model.output_shape}."
+        )
+    return model
+
+
+def get_preset_prompts(char_to_id: dict[str, int] | None = None) -> dict[str, str]:
+    """
+    Return the three existing evaluation prompts from src/evaluation.py mapped
+    to readable single-line labels. Validates compatibility if char_to_id is provided.
+    """
+    presets: dict[str, str] = {}
+    for prompt in DEFAULT_SEED_PROMPTS:
+        label = prompt.replace("\n", " / ")
+        if char_to_id is not None:
+            require_valid_prompt(prompt, char_to_id)
+        presets[label] = prompt
+    return presets
+
+
+# ==========================================
+# BASELINE TEXT GENERATION WRAPPER
+# ==========================================
+
+def generate_text_baseline(
+    model: tf.keras.Model,
+    model_name: str,
+    seed_text: str,
+    char_to_id: dict[str, int],
+    id_to_char: dict[int, str],
+    num_chars: int = DEFAULT_GEN_LENGTH,
+    temperature: float = DEFAULT_TEMPERATURE,
+    random_seed: int | None = None,
+    use_seed: bool = False,
+) -> GenerationResult:
+    """
+    Validate inputs and run character generation via src.generation.generate_text.
+    """
+    canonical_name = validate_model_name(model_name)
+    valid_len, valid_temp, valid_seed = validate_generation_params(
+        num_chars=num_chars,
+        temperature=temperature,
+        random_seed=random_seed,
+        use_seed=use_seed,
+    )
+    prompt_info = require_valid_prompt(seed_text, char_to_id)
+    normalized_prompt = prompt_info.normalized_prompt
+
+    if valid_seed is not None:
+        tf.random.set_seed(valid_seed)
+
+    start_time = time.perf_counter()
+    full_text = generate_text(
+        model=model,
+        seed_text=normalized_prompt,
+        char_to_id=char_to_id,
+        id_to_char=id_to_char,
+        num_chars=valid_len,
+        temperature=valid_temp,
+    )
+    elapsed_seconds = time.perf_counter() - start_time
+
+    continuation = full_text[len(normalized_prompt):]
+    metrics = evaluate_generated_text(
+        continuation_text=continuation,
+        reference_vocab=set(char_to_id.keys()),
+    )
+    chars_per_second = (len(continuation) / elapsed_seconds) if elapsed_seconds > 0 else 0.0
+
+    return GenerationResult(
+        model_name=canonical_name,
+        checkpoint_name=MODEL_PATHS[canonical_name].name,
+        prompt=normalized_prompt,
+        full_text=full_text,
+        continuation=continuation,
+        num_chars_requested=valid_len,
+        num_chars_generated=len(continuation),
+        temperature=valid_temp,
+        random_seed=valid_seed,
+        elapsed_seconds=elapsed_seconds,
+        chars_per_second=chars_per_second,
+        metrics=metrics,
+        engine_used="baseline_src_generation",
+    )
+
+
+# ==========================================
+# EVALUATION DATA & DASHBOARD LOADERS
+# ==========================================
+
+def load_comparison_table(csv_path: Path = COMPARISON_CSV_PATH) -> pd.DataFrame:
+    """Load the committed LSTM vs GRU comparison CSV."""
+    path = Path(csv_path)
+    if not path.is_file():
+        raise FileNotFoundError(f"Comparison CSV not found: {path}")
+    return pd.read_csv(path)
+
+
+def load_training_histories() -> dict[str, dict[str, Any]]:
+    """Load raw epoch histories and summaries for both LSTM and GRU."""
+    histories: dict[str, dict[str, Any]] = {}
+    for model_name, path in HISTORY_PATHS.items():
+        raw = load_training_history(path)
+        histories[model_name] = {
+            "raw": raw,
+            "summary": summarize_history(raw, model_name=model_name),
+        }
+    return histories
+
+
+def _load_json_file(path: Path) -> dict[str, Any]:
+    """Read a UTF-8 JSON file regardless of filename extension."""
+    file_path = Path(path)
+    if not file_path.is_file():
+        raise FileNotFoundError(f"JSON file not found: {file_path}")
+    with open(file_path, "r", encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def load_comparison_metrics(path: Path = COMPARISON_METRICS_PATH) -> dict[str, Any]:
+    """Load detailed evaluation metrics from results/lstm_gru_comparison_metrics."""
+    return _load_json_file(path)
+
+
+def load_generation_analysis(path: Path = GENERATION_ANALYSIS_PATH) -> dict[str, Any]:
+    """Load temperature diversity/timing experiments from results/lstm_gru_generation_analysis."""
+    return _load_json_file(path)
+
+
+def get_available_result_graphs(results_dir: Path = RESULTS_DIR) -> list[dict[str, Any]]:
+    """Return metadata and paths for all existing static evaluation PNG graphs."""
+    base_dir = Path(results_dir)
+    graphs: list[dict[str, Any]] = []
+    for spec in RESULT_GRAPH_SPECS:
+        graph_path = base_dir / spec["filename"]
+        if graph_path.is_file():
+            graphs.append({**spec, "path": graph_path})
+    return graphs
+
+
+def load_evaluation_bundle() -> dict[str, Any]:
+    """Load all evaluation tables, histories, generation stats, and graph paths."""
+    return {
+        "comparison_df": load_comparison_table(),
+        "histories": load_training_histories(),
+        "comparison_metrics": load_comparison_metrics(),
+        "generation_analysis": load_generation_analysis(),
+        "graphs": get_available_result_graphs(),
+    }
+
+
+# ==========================================
+# DOWNLOAD EXPORT FORMATTERS
+# ==========================================
+
+def format_generation_download_txt(result: GenerationResult) -> str:
+    """Format a single generation result as plain text with a concise metadata header."""
+    seed_label = str(result.random_seed) if result.random_seed is not None else "Not fixed (random)"
+    lines = [
+        "=== Character-Level Text Generation Output ===",
+        f"Model: {result.model_name} ({result.checkpoint_name})",
+        f"Prompt: {result.prompt!r}",
+        f"Temperature: {result.temperature}",
+        f"Generation Length: {result.num_chars_generated} characters",
+        f"Random Seed: {seed_label}",
+        f"Generation Time: {result.elapsed_seconds:.3f} s ({result.chars_per_second:.1f} chars/s)",
+        "==============================================",
+        "",
+        result.full_text,
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def format_comparison_download_txt(
+    lstm_result: GenerationResult,
+    gru_result: GenerationResult,
+) -> str:
+    """Format side-by-side LSTM vs GRU generation outputs into a plain text export."""
+    seed_label = (
+        str(lstm_result.random_seed)
+        if lstm_result.random_seed is not None
+        else "Not fixed (random)"
+    )
+    lines = [
+        "=== LSTM vs GRU Text Generation Comparison ===",
+        f"Prompt: {lstm_result.prompt!r}",
+        f"Temperature: {lstm_result.temperature}",
+        f"Generation Length: {lstm_result.num_chars_requested} characters",
+        f"Random Seed: {seed_label}",
+        f"LSTM Time: {lstm_result.elapsed_seconds:.3f} s ({lstm_result.chars_per_second:.1f} chars/s)",
+        f"GRU Time:  {gru_result.elapsed_seconds:.3f} s ({gru_result.chars_per_second:.1f} chars/s)",
+        "==============================================",
+        "",
+        "--- LSTM Output ---",
+        lstm_result.full_text,
+        "",
+        "--- GRU Output ---",
+        gru_result.full_text,
+        "",
+    ]
+    return "\n".join(lines)
+
+
+# ==========================================
+# STREAMLIT CACHED WRAPPERS
+# ==========================================
+
+@st.cache_data(show_spinner=False)
+def cached_load_vocabularies() -> tuple[dict[str, int], dict[int, str]]:
+    """Streamlit-cached loader for the 65-character vocabulary mappings."""
+    return load_vocabularies()
+
+
+@st.cache_resource(show_spinner="Loading trained model...")
+def cached_load_model(model_name: str) -> tf.keras.Model:
+    """Streamlit-cached loader for LSTM_best.keras or GRU_best.keras."""
+    return load_trained_model(model_name)
+
+
+@st.cache_data(show_spinner=False)
+def cached_load_evaluation_bundle() -> dict[str, Any]:
+    """Streamlit-cached loader for all evaluation metrics, histories, and graphs."""
+    return load_evaluation_bundle()
+
+
+def check_constants_alignment() -> bool:
+    """Verify helper constants match src/model_factory and src/evaluation constants."""
+    return (
+        VOCAB_SIZE == EVAL_VOCAB_SIZE
+        and SEQUENCE_LENGTH == EVAL_SEQUENCE_LENGTH
+        and SEQUENCE_LENGTH == GEN_SEQUENCE_LENGTH
+    )
