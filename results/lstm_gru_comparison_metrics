@@ -4,55 +4,57 @@
         "vocab_size": 65,
         "sequence_length": 100,
         "test_sequences": 110717,
-        "test_dataset_fingerprint": "a9b2eb367b5b36408897a092063e604679fb4a11670868d9d175f19280d0adf8",
+        "test_dataset_fingerprint": "4497644dee827a92",
         "checkpoint_evaluated": "best (lowest val_loss)",
-        "training_time_note": "Source: 02_lstm_gru_training.ipynb T4 GPU cell outputs (early stopping; not logged in history JSON)",
-        "history_audit_note": "LSTM and GRU training histories were compared with the training notebook. LSTM completed 5 epochs and GRU completed 4 epochs. Minor decimal differences indicate a slightly different training run.",
-        "generation_experiment_status": "Preliminary test: 1 prompt, 3 temperatures, 2 models, 30 generated characters per sample."
+        "training_time_note": "Unavailable: training duration is not recorded in train_models.py or *_history.json."
     },
     "weight_equivalence_checks": {
         "LSTM_best_vs_final": {
-            "identical": true,
-            "max_absolute_difference": 0.0
+            "weights_equivalent": true,
+            "num_tensors_compared": 6,
+            "max_abs_diff": 0.0,
+            "mismatched_tensor_indices": [],
+            "rtol": 1e-05,
+            "atol": 1e-06
         },
         "GRU_best_vs_final": {
-            "identical": true,
-            "max_absolute_difference": 0.0
+            "weights_equivalent": true,
+            "num_tensors_compared": 6,
+            "max_abs_diff": 0.0,
+            "mismatched_tensor_indices": [],
+            "rtol": 1e-05,
+            "atol": 1e-06
         }
     },
     "model_file_sizes": {
         "LSTM_best": {
+            "file_path": "C:\\Users\\deeksha\\OneDrive\\Pictures\\Documents\\Deepthi\\SIC\\TextGeneration project\\Text-Generation-with-LSTM-GRU---SIC\\models\\LSTM_best.keras",
             "size_bytes": 1810184,
             "size_kb": 1767.7578125,
             "size_mb": 1.7263259887695312
         },
         "LSTM_final": {
+            "file_path": "C:\\Users\\deeksha\\OneDrive\\Pictures\\Documents\\Deepthi\\SIC\\TextGeneration project\\Text-Generation-with-LSTM-GRU---SIC\\models\\LSTM_final.keras",
             "size_bytes": 1810184,
             "size_kb": 1767.7578125,
             "size_mb": 1.7263259887695312
         },
         "GRU_best": {
+            "file_path": "C:\\Users\\deeksha\\OneDrive\\Pictures\\Documents\\Deepthi\\SIC\\TextGeneration project\\Text-Generation-with-LSTM-GRU---SIC\\models\\GRU_best.keras",
             "size_bytes": 1420032,
             "size_kb": 1386.75,
             "size_mb": 1.354248046875
         },
         "GRU_final": {
+            "file_path": "C:\\Users\\deeksha\\OneDrive\\Pictures\\Documents\\Deepthi\\SIC\\TextGeneration project\\Text-Generation-with-LSTM-GRU---SIC\\models\\GRU_final.keras",
             "size_bytes": 1420032,
             "size_kb": 1386.75,
             "size_mb": 1.354248046875
         }
     },
-    "training_time_seconds": {
-        "LSTM": 443,
-        "GRU": 392
-    },
-    "training_time_labels": {
-        "LSTM": "443 s (7m 23s, 5 epochs, T4 notebook output)",
-        "GRU": "392 s (6m 32s, 4 epochs, T4 notebook output)"
-    },
     "inference_time_labels": {
-        "LSTM": "113.50 s evaluation | 574.21 ms/batch (128 sequences)",
-        "GRU": "92.69 s evaluation | 840.98 ms/batch (128 sequences)"
+        "LSTM": "175.11 s eval | 1096.87 ms/batch (128 seqs)",
+        "GRU": "141.18 s eval | 1348.23 ms/batch (128 seqs)"
     },
     "LSTM": {
         "model": "LSTM",
@@ -61,14 +63,34 @@
         "perplexity": 6.263516889698942,
         "total_parameters": 148289,
         "trainable_parameters": 148289,
-        "test_evaluation_seconds": 113.49998570000025,
-        "model_path": "C:\\Users\\deeksha\\OneDrive\\Pictures\\Documents\\Deepthi\\SIC\\To evaluate\\Trained Models\\LSTM_best.keras",
+        "non_trainable_parameters": 0,
+        "weight_memory_kb_fp32": 579.25390625,
+        "num_test_sequences": 110717,
+        "test_dataset_fingerprint": "4497644dee827a92",
+        "test_eval_seconds": 175.11067330000515,
+        "test_eval_ms_per_sequence": 1.5816060162396484,
+        "model_file_size_bytes": 1810184,
+        "model_file_size_kb": 1767.7578125,
+        "model_file_size_mb": 1.7263259887695312,
         "forward_pass_benchmark": {
             "batch_size": 128,
             "num_runs": 10,
-            "mean_batch_ms": 574.2120299997623,
-            "std_batch_ms": 53.52463069228753,
-            "mean_ms_per_sequence": 4.486031484373143
+            "warmup_runs": 3,
+            "mean_batch_ms": 1096.867280000879,
+            "std_batch_ms": 122.92418838272155,
+            "mean_ms_per_sequence": 8.569275625006867,
+            "raw_batch_ms": [
+                1348.4494000003906,
+                1260.8894000004511,
+                1054.551300010644,
+                1078.9591999928234,
+                1172.476400010055,
+                967.2829999908572,
+                979.7915999952238,
+                1025.8164000115357,
+                965.6773000024259,
+                1114.778799994383
+            ]
         }
     },
     "GRU": {
@@ -78,48 +100,81 @@
         "perplexity": 5.945059787896832,
         "total_parameters": 115777,
         "trainable_parameters": 115777,
-        "test_evaluation_seconds": 92.68908670000383,
-        "model_path": "C:\\Users\\deeksha\\OneDrive\\Pictures\\Documents\\Deepthi\\SIC\\To evaluate\\Trained Models\\GRU_best.keras",
+        "non_trainable_parameters": 0,
+        "weight_memory_kb_fp32": 452.25390625,
+        "num_test_sequences": 110717,
+        "test_dataset_fingerprint": "4497644dee827a92",
+        "test_eval_seconds": 141.17619749999722,
+        "test_eval_ms_per_sequence": 1.2751085876604065,
+        "model_file_size_bytes": 1420032,
+        "model_file_size_kb": 1386.75,
+        "model_file_size_mb": 1.354248046875,
         "forward_pass_benchmark": {
             "batch_size": 128,
             "num_runs": 10,
-            "mean_batch_ms": 840.983820000838,
-            "std_batch_ms": 120.440175224241,
-            "mean_ms_per_sequence": 6.570186093756547
+            "warmup_runs": 3,
+            "mean_batch_ms": 1348.2344200005173,
+            "std_batch_ms": 117.48442607243712,
+            "mean_ms_per_sequence": 10.533081406254041,
+            "raw_batch_ms": [
+                1349.7752999974182,
+                1218.5162999958266,
+                1216.1252999940189,
+                1454.7997999907238,
+                1229.1562000027625,
+                1238.7318999972194,
+                1338.0367000063416,
+                1565.7162000134122,
+                1393.9138000132516,
+                1477.572699994198
+            ]
         }
     },
     "history_summaries": {
         "LSTM": {
             "model": "LSTM",
-            "final_loss": 1.2774617671966553,
-            "best_loss": 1.2774617671966553,
-            "best_loss_epoch": 5,
-            "final_val_loss": 1.57164466381073,
+            "epochs_completed": 5,
+            "best_epoch": 2,
             "best_val_loss": 1.5375584363937378,
-            "best_val_loss_epoch": 2,
-            "final_accuracy": 0.6080105304718018,
-            "best_accuracy": 0.6080105304718018,
-            "best_accuracy_epoch": 5,
+            "best_val_accuracy": 0.5518563985824585,
+            "train_loss_at_best_epoch": 1.3577687740325928,
+            "train_accuracy_at_best_epoch": 0.5861047506332397,
+            "final_train_loss": 1.2774617671966553,
+            "final_val_loss": 1.57164466381073,
+            "final_train_accuracy": 0.6080105304718018,
             "final_val_accuracy": 0.552672266960144,
-            "best_val_accuracy": 0.552681028842926,
-            "best_val_accuracy_epoch": 4,
-            "epochs_completed": 5
+            "val_minus_train_loss_gap_final": 0.2941828966140747,
+            "val_minus_train_loss_gap_best": 0.17978966236114502,
+            "learning_rates": [
+                0.0010000000474974513,
+                0.0010000000474974513,
+                0.0010000000474974513,
+                0.0010000000474974513,
+                0.0005000000237487257
+            ],
+            "overfitting_detected": true
         },
         "GRU": {
             "model": "GRU",
-            "final_loss": 1.3031721115112305,
-            "best_loss": 1.3031721115112305,
-            "best_loss_epoch": 4,
-            "final_val_loss": 1.5642527341842651,
+            "epochs_completed": 4,
+            "best_epoch": 1,
             "best_val_loss": 1.5455375909805298,
-            "best_val_loss_epoch": 1,
-            "final_accuracy": 0.6027922630310059,
-            "best_accuracy": 0.6027922630310059,
-            "best_accuracy_epoch": 4,
+            "best_val_accuracy": 0.5483083128929138,
+            "train_loss_at_best_epoch": 1.4923845529556274,
+            "train_accuracy_at_best_epoch": 0.5551074147224426,
+            "final_train_loss": 1.3031721115112305,
+            "final_val_loss": 1.5642527341842651,
+            "final_train_accuracy": 0.6027922630310059,
             "final_val_accuracy": 0.5501419305801392,
-            "best_val_accuracy": 0.5501419305801392,
-            "best_val_accuracy_epoch": 4,
-            "epochs_completed": 4
+            "val_minus_train_loss_gap_final": 0.26108062267303467,
+            "val_minus_train_loss_gap_best": 0.053153038024902344,
+            "learning_rates": [
+                0.0010000000474974513,
+                0.0010000000474974513,
+                0.0010000000474974513,
+                0.0005000000237487257
+            ],
+            "overfitting_detected": true
         }
     }
 }
