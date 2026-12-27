@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import types
 import unittest
 
 import numpy as np
@@ -15,6 +16,18 @@ import pandas as pd
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
+
+# `src.data_preprocessing` imports `datasets` at module import time; allow testing pure
+# cleaning/vocabulary functions even in minimal UI environments where `datasets` is omitted.
+_DATASETS_AVAILABLE = True
+if "datasets" not in sys.modules:
+    try:
+        import datasets as _real_datasets  # noqa: F401
+    except ModuleNotFoundError:
+        _DATASETS_AVAILABLE = False
+        _stub = types.ModuleType("datasets")
+        _stub.load_dataset = lambda *args, **kwargs: None  # type: ignore[attr-defined]
+        sys.modules["datasets"] = _stub
 
 from src.data_preprocessing import (  # noqa: E402
     build_vocabulary,
