@@ -1,0 +1,7 @@
+# Runtime dependencies required to run the Streamlit UI locally on Windows
+tensorflow==2.22.0
+numpy>=2.3.0,<2.5.0
+pandas>=2.3.0
+streamlit>=1.52.0
+altair>=6.0.0
+pillow>=11.0.0
