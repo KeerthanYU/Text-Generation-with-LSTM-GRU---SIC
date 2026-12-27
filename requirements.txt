@@ -1,12 +1,17 @@
+# Full project dependencies (preprocessing, training, evaluation, notebooks, and Streamlit UI)
+# For lightweight local Streamlit inference UI setup on Windows, see requirements-ui.txt
+# Python 3.11 - 3.13 supported (verified on Python 3.13.17 / Windows)
 
-tensorflow
-numpy
-pandas
-matplotlib
-seaborn
-scikit-learn
-datasets
-streamlit
-jupyter
-ipykernel
-pytest
+tensorflow==2.22.0
+numpy>=2.3.0,<2.5.0
+pandas>=2.3.0
+matplotlib>=3.10.0
+seaborn>=0.13.0
+scikit-learn>=1.7.0
+datasets>=2.18.0
+streamlit>=1.52.0
+altair>=6.0.0
+pillow>=11.0.0
+jupyter>=1.1.0
+ipykernel>=7.0.0
+nbformat>=5.10.0
