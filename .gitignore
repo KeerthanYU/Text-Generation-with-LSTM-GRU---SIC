@@ -1,7 +1,7 @@
-
 # Python cache
 __pycache__/
 *.py[cod]
+*$py.class
 
 # Virtual environments
 .venv/
@@ -13,43 +13,46 @@ env/
 .env.*
 !.env.example
 
-# Jupyter
+# Jupyter checkpoints
 .ipynb_checkpoints/
 
-# Raw and processed datasets
+# Raw and large processed datasets (X_train.npy / y_train.npy exceed GitHub 100 MB limit)
 data/raw/
-# Large processed datasets
 data/processed/*.npy
+data/processed/cleaned_text.txt
 
-# Trained models
+# Allow vocabulary mappings and metadata inside data/processed/
+!data/processed/.gitkeep
+!data/processed/char_to_id.json
+!data/processed/id_to_char.json
+
+# Trained models: ignore temporary/other weights, keep official LSTM & GRU deliverables
 models/*
-!models/README.md
 *.h5
 *.keras
 *.weights.h5
 *.ckpt
 *.pt
 *.pth
-
-# Generated results
-results/graphs/*
-results/*.png
-results/*.jpg
-
-# Logs
-*.log
-
-# IDE
-.vscode/
-.idea/
-
-# OS
-.DS_Store
-Thumbs.db
-
-
-# Allow trained LSTM and GRU artifacts
 !models/
 !models/README.md
 !models/*.keras
 !models/*_history.json
+
+# Generated results: keep official committed evaluation reports and PNGs
+results/graphs/
+!results/README.md
+!results/comparison.csv
+!results/lstm_gru_comparison_metrics
+!results/lstm_gru_generation_analysis
+!results/*.png
+
+# Logs & temporary test caches
+*.log
+.pytest_cache/
+
+# IDE & OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
