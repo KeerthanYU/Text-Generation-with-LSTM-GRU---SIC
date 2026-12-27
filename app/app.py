@@ -401,6 +401,52 @@ section[data-testid="stSidebar"] [class*="st-key-hist_btn_"] button:hover {
   font-variant-numeric: tabular-nums;
   margin-bottom: 0.55rem;
 }
+[class*="st-key-output_actions_"] {
+  margin-top: 0.15rem;
+  margin-bottom: 0.35rem;
+}
+[class*="st-key-output_actions_"] [data-testid="stElementContainer"],
+[class*="st-key-output_actions_"] [data-testid="stPopover"],
+[class*="st-key-output_actions_"] [data-testid="stPopover"] > div,
+[class*="st-key-output_actions_"] [data-testid="stDownloadButton"] {
+  width: auto !important;
+  flex: 0 0 auto !important;
+  max-width: 100% !important;
+}
+[class*="st-key-output_actions_"] [data-testid="stPopover"] button,
+[class*="st-key-output_actions_"] [data-testid="stDownloadButton"] button {
+  width: auto !important;
+  min-width: max-content !important;
+  height: 2.35rem !important;
+  min-height: 2.35rem !important;
+  padding: 0.42rem 0.95rem !important;
+  border-radius: 999px !important;
+  border: 1px solid #DDE3EA !important;
+  background-color: #FFFFFF !important;
+  color: #1F1F1F !important;
+  font-size: 0.86rem !important;
+  font-weight: 500 !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  word-break: normal !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.35rem !important;
+  margin: 0 !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease !important;
+}
+[class*="st-key-output_actions_"] [data-testid="stPopover"] button:hover,
+[class*="st-key-output_actions_"] [data-testid="stDownloadButton"] button:hover {
+  background-color: #F0F4F9 !important;
+  border-color: #CBD5E1 !important;
+  color: #1F1F1F !important;
+}
+[class*="st-key-output_actions_"] [data-testid="stPopover"] button *,
+[class*="st-key-output_actions_"] [data-testid="stDownloadButton"] button * {
+  white-space: nowrap !important;
+  word-break: normal !important;
+}
 .compare-col-divider {
   border-left: 1px solid #DDE3EA;
   padding-left: 1.15rem;
@@ -831,12 +877,16 @@ def _render_generated_output_block(
         unsafe_allow_html=True,
     )
 
-    c_copy, c_dl, _spacer = st.columns([1.1, 1.3, 3.6])
-    with c_copy:
-        with st.popover("Copy", icon=":material/content_copy:", width="stretch"):
+    with st.container(
+        horizontal=True,
+        horizontal_alignment="left",
+        vertical_alignment="center",
+        gap="small",
+        key=f"output_actions_{key_prefix}_{result.model_name.lower()}",
+    ):
+        with st.popover("Copy", icon=":material/content_copy:", width="content"):
             st.caption("Click the copy icon in the top-right corner of the text block below.")
             st.code(result.full_text, language=None, wrap_lines=True)
-    with c_dl:
         st.download_button(
             label="Download",
             icon=":material/download:",
@@ -845,7 +895,7 @@ def _render_generated_output_block(
             mime="text/plain",
             key=f"{key_prefix}_dl_{result.model_name.lower()}",
             on_click="ignore",
-            width="stretch",
+            width="content",
         )
 
 
