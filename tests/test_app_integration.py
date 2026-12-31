@@ -360,6 +360,73 @@ class TestStreamlitAppEndToEnd(unittest.TestCase):
         self.assertEqual(at.session_state["nav_page"], "New Generation")
         self.assertEqual(at.session_state["chat_history"], [])
 
+    def test_stage3_enhanced_creative_and_conversational_ui(self) -> None:
+        app_path = str(PROJECT_ROOT / "app" / "app.py")
+        at = AppTest.from_file(app_path, default_timeout=90)
+        at.run()
+        self.assertFalse(at.exception)
+
+        # 1. Switch New Generation to Enhanced (96-char, 160-ctx) mode & run Enhanced LSTM
+        at.radio(key="gen_variant_select").set_value(h.VARIANT_ENHANCED).run()
+        self.assertFalse(at.exception)
+        at.button(key="welcome_enh_preset_0").click().run()
+        self.assertIn("2026", at.session_state["prompt_text"])
+        at.slider(key="gen_length_slider").set_value(50)
+        at.slider(key="top_k_slider").set_value(10)
+        at.slider(key="rep_penalty_slider").set_value(1.15)
+        at.radio(key="model_mode").set_value("LSTM")
+        at.button(key="generate_button").click().run()
+        self.assertFalse(at.exception)
+        last_gen = at.session_state["last_generation"]
+        self.assertEqual(last_gen["variant"], h.VARIANT_ENHANCED)
+        self.assertEqual(last_gen["outputs"]["LSTM"].num_chars_generated, 50)
+        self.assertEqual(last_gen["outputs"]["LSTM"].model_variant, "Enhanced")
+
+        # 2. Switch Model Comparison to Enhanced mode & compare both models
+        at.button(key="nav_btn_1").click().run()
+        self.assertFalse(at.exception)
+        at.radio(key="compare_variant_radio").set_value(h.VARIANT_ENHANCED).run()
+        at.text_area(key="compare_prompt_text").set_value("In 2026, machine learning helps us ")
+        at.slider(key="compare_len_slider").set_value(50)
+        at.button(key="compare_run_button").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(set(at.session_state["last_comparison"]["outputs"].keys()), {"LSTM", "GRU"})
+        self.assertEqual(at.session_state["last_comparison"]["variant"], h.VARIANT_ENHANCED)
+
+        # 3. Navigate to Conversational AI (nav_btn_4) and verify multi-turn chat + validation
+        at.button(key="nav_btn_4").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["nav_page"], "Conversational AI")
+        self.assertTrue(any("160" in info.value and "character" in info.value.lower() for info in at.info))
+
+        # Turn 1 with Enhanced LSTM via starter chip
+        at.button(key="chat_starter_1").click().run()
+        at.slider(key="chat_max_len_slider").set_value(40)
+        at.radio(key="chat_model_select").set_value("LSTM")
+        at.button(key="chat_send_btn").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(len(at.session_state["convo_messages"]), 1)
+        self.assertEqual(at.session_state["convo_messages"][0]["model_name"], "LSTM")
+
+        # Turn 2 with Enhanced GRU preserves multi-turn context & offers transcript download
+        at.text_area(key="chat_input_text").set_value("Tell me a short fact about oceans.")
+        at.radio(key="chat_model_select").set_value("GRU")
+        at.button(key="chat_send_btn").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(len(at.session_state["convo_messages"]), 2)
+        self.assertEqual(at.session_state["convo_messages"][1]["model_name"], "GRU")
+        self.assertTrue(any("transcript" in btn.label.lower() for btn in at.get("download_button")))
+
+        # Unsupported character in chat blocks Send gracefully without altering message
+        at.text_area(key="chat_input_text").set_value("Hello \u2603").run()
+        self.assertTrue(any("Unsupported character" in err.value for err in at.error))
+        self.assertTrue(at.button(key="chat_send_btn").disabled)
+
+        # Clear conversation button resets thread cleanly
+        at.button(key="chat_clear_btn").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["convo_messages"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

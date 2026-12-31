@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -23,6 +24,25 @@ from src.continued_training import (  # noqa: E402
     plot_training_histories,
     prepare_and_verify_enhanced_models,
     train_enhanced_model,
+)
+from src.conversation import (  # noqa: E402
+    ENHANCED_MODEL_PATHS,
+    ENHANCED_VOCAB_SIZE,
+    _trim_stop_marker,
+    apply_repetition_penalty_to_logits,
+    apply_top_k_to_logits,
+    decode_enhanced_ids,
+    encode_enhanced_text,
+    format_conversation_context,
+    generate_chat_reply,
+    generate_enhanced_text,
+    get_chat_starter_prompts,
+    get_enhanced_preset_prompts,
+    load_enhanced_model,
+    load_enhanced_vocabularies,
+    prepare_enhanced_input_ids,
+    validate_enhanced_generation_params,
+    validate_enhanced_prompt,
 )
 from src.data_loader import (  # noqa: E402
     ENHANCED_CHAR_TO_ID_PATH,
@@ -175,6 +195,25 @@ class TestStage2TrainingSmokeAndRecovery(unittest.TestCase):
         self.assertEqual(len(nb.cells), 19)
 
     def test_local_cpu_smoke_training_and_resume_in_tempdir(self) -> None:
+        def _snapshot_checkpoints() -> dict[Path, tuple[bool, int | None, int | None, str | None]]:
+            snap: dict[Path, tuple[bool, int | None, int | None, str | None]] = {}
+            for p in (
+                MODELS_DIR / "LSTM_best.keras",
+                MODELS_DIR / "LSTM_final.keras",
+                MODELS_DIR / "GRU_best.keras",
+                MODELS_DIR / "GRU_final.keras",
+                MODELS_DIR / "lstm_enhanced.keras",
+                MODELS_DIR / "gru_enhanced.keras",
+            ):
+                if p.is_file():
+                    st_info = p.stat()
+                    digest = hashlib.sha256(p.read_bytes()).hexdigest()
+                    snap[p] = (True, int(st_info.st_size), int(st_info.st_mtime_ns), digest)
+                else:
+                    snap[p] = (False, None, None, None)
+            return snap
+
+        before_snapshot = _snapshot_checkpoints()
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp_root = Path(tmpdir)
             tmp_models = tmp_root / "models"
@@ -254,9 +293,152 @@ class TestStage2TrainingSmokeAndRecovery(unittest.TestCase):
             )
             self.assertTrue(curves_png.is_file() and curves_png.stat().st_size > 1000)
 
-        # Repo models/ directory must stay free of smoke outputs and untouched on original files.
-        self.assertFalse((MODELS_DIR / "lstm_enhanced.keras").exists())
-        self.assertFalse((MODELS_DIR / "gru_enhanced.keras").exists())
+        # Verify neither original checkpoints nor real Colab enhanced checkpoints changed in SHA-256/size/mtime.
+        after_snapshot = _snapshot_checkpoints()
+        self.assertEqual(before_snapshot, after_snapshot)
+
+
+class TestStage3ConversationAndGeneration(unittest.TestCase):
+    """Tests for Stage 3 expanded inference, top-k, repetition control, and chat logic."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.c2i, cls.i2c = load_enhanced_vocabularies()
+        cls.lstm = load_enhanced_model("LSTM")
+        cls.gru = load_enhanced_model("GRU")
+
+    def test_vocab_encoding_decoding_and_validation(self) -> None:
+        self.assertEqual(len(self.c2i), ENHANCED_VOCAB_SIZE)
+        self.assertEqual(len(self.i2c), ENHANCED_VOCAB_SIZE)
+        self.assertEqual(set(self.c2i.values()), set(range(ENHANCED_VOCAB_SIZE)))
+        self.assertTrue((MODELS_DIR / "lstm_enhanced.keras").is_file())
+        self.assertTrue((MODELS_DIR / "gru_enhanced.keras").is_file())
+        self.assertTrue(all(d in self.c2i for d in "0123456789"))
+
+        sample = 'In 2026: "AI & ML" works (100%)!\r\nSecond line?'
+        encoded = encode_enhanced_text(sample, self.c2i)
+        self.assertEqual(decode_enhanced_ids(encoded, self.i2c), sample.replace("\r\n", "\n"))
+
+        bad = validate_enhanced_prompt("Hello \u2603 world\t!", self.c2i)
+        self.assertFalse(bad.is_valid)
+        self.assertEqual(bad.unsupported_chars, ["\u2603", "\t"])
+
+        empty = validate_enhanced_prompt("  \n ", self.c2i)
+        self.assertFalse(empty.is_valid)
+
+        ids_160 = prepare_enhanced_input_ids("Hello 2026!", self.c2i)
+        self.assertEqual(len(ids_160), ENHANCED_SEQUENCE_LENGTH)
+        self.assertTrue(all(i == self.c2i[" "] for i in ids_160[:-11]))
+
+        long_ids = prepare_enhanced_input_ids("A" * 200, self.c2i)
+        self.assertEqual(len(long_ids), ENHANCED_SEQUENCE_LENGTH)
+
+    def test_topk_repetition_and_turn_stopping_logic(self) -> None:
+        with self.assertRaises(ValueError):
+            validate_enhanced_generation_params(num_chars=10, temperature=0.8, top_k=10, repetition_penalty=1.0)
+        with self.assertRaises(ValueError):
+            validate_enhanced_generation_params(num_chars=100, temperature=0.8, top_k=999, repetition_penalty=1.0)
+        with self.assertRaises(ValueError):
+            validate_enhanced_generation_params(num_chars=100, temperature=0.8, top_k=10, repetition_penalty=0.8)
+
+        logits = np.array([1.0, -2.0, 5.0, 3.0, 4.0, -0.5], dtype=np.float32)
+        masked = apply_top_k_to_logits(logits, top_k=3)
+        self.assertEqual(set(np.where(masked > -1e8)[0].tolist()), {2, 3, 4})
+        self.assertTrue(np.array_equal(apply_top_k_to_logits(logits, top_k=0), logits))
+
+        unpenalized = apply_repetition_penalty_to_logits(logits, [2, 1], repetition_penalty=1.0)
+        self.assertTrue(np.allclose(unpenalized, logits))
+        penalized = apply_repetition_penalty_to_logits(logits, [2, 1], repetition_penalty=1.5)
+        self.assertLess(penalized[2], logits[2])
+        self.assertLess(penalized[1], logits[1])  # Negative logit grows more negative.
+        self.assertEqual(penalized[4], logits[4])
+
+        trimmed, marker = _trim_stop_marker("Sure, here is a helpful summary.\nUSER: Thanks!")
+        self.assertEqual(trimmed, "Sure, here is a helpful summary.")
+        self.assertEqual(marker, "\nUSER:")
+
+    def test_enhanced_lstm_and_gru_generation_and_chat(self) -> None:
+        self.assertEqual(tuple(self.lstm.input_shape), (None, 160))
+        self.assertEqual(tuple(self.lstm.output_shape), (None, 160, 96))
+        self.assertEqual(self.lstm.count_params(), 156256)
+        self.assertEqual(tuple(self.gru.input_shape), (None, 160))
+        self.assertEqual(tuple(self.gru.output_shape), (None, 160, 96))
+        self.assertEqual(self.gru.count_params(), 123744)
+
+        get_enhanced_preset_prompts(self.c2i)
+        get_chat_starter_prompts(self.c2i)
+
+        for m_name, model in (("LSTM", self.lstm), ("GRU", self.gru)):
+            res_a = generate_enhanced_text(
+                model,
+                m_name,
+                "In 2026, machine learning ",
+                self.c2i,
+                self.i2c,
+                num_chars=60,
+                temperature=0.7,
+                top_k=10,
+                repetition_penalty=1.15,
+                random_seed=42,
+                use_seed=True,
+            )
+            res_b = generate_enhanced_text(
+                model,
+                m_name,
+                "In 2026, machine learning ",
+                self.c2i,
+                self.i2c,
+                num_chars=60,
+                temperature=0.7,
+                top_k=10,
+                repetition_penalty=1.15,
+                random_seed=42,
+                use_seed=True,
+            )
+            self.assertEqual(res_a.full_text, res_b.full_text)
+            self.assertEqual(res_a.num_chars_generated, 60)
+            self.assertTrue(set(res_a.full_text).issubset(self.c2i.keys()))
+
+            chat_res = generate_chat_reply(
+                model,
+                m_name,
+                "Hello! How are you?",
+                [("Hi", "Hello there!")],
+                self.c2i,
+                self.i2c,
+                max_chars=80,
+                temperature=0.65,
+                top_k=10,
+                repetition_penalty=1.2,
+                random_seed=42,
+                use_seed=True,
+            )
+            self.assertGreater(len(chat_res.reply), 0)
+            self.assertLessEqual(chat_res.context_chars_used, ENHANCED_SEQUENCE_LENGTH)
+            self.assertTrue(set(chat_res.reply).issubset(self.c2i.keys()))
+
+    def test_conversation_context_window_clipping(self) -> None:
+        long_history = [
+            ("First old user turn that takes some space.", "First old assistant answer with details."),
+            ("Second recent question?", "Second recent concise answer."),
+        ]
+        ctx, included, dropped = format_conversation_context(
+            long_history,
+            "Latest question?",
+            sequence_length=160,
+        )
+        self.assertLessEqual(len(ctx), 160)
+        self.assertTrue(ctx.endswith("USER: Latest question?\nASSISTANT: "))
+        self.assertGreaterEqual(included, 1)
+
+        huge_ctx, inc2, drop2 = format_conversation_context(
+            long_history,
+            "X" * 200,
+            sequence_length=160,
+        )
+        self.assertEqual(len(huge_ctx), 160)
+        self.assertEqual(inc2, 0)
+        self.assertEqual(drop2, 2)
 
 
 if __name__ == "__main__":

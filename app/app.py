@@ -24,52 +24,90 @@ try:
     from app.ui_helpers import (  # noqa: E402
         DEFAULT_GEN_LENGTH,
         DEFAULT_RANDOM_SEED,
+        DEFAULT_REPETITION_PENALTY,
         DEFAULT_TEMPERATURE,
+        DEFAULT_TOP_K,
+        ENHANCED_SEQUENCE_LENGTH,
         MAX_GEN_LENGTH,
         MAX_RANDOM_SEED,
+        MAX_REPETITION_PENALTY,
         MAX_TEMPERATURE,
+        MAX_TOP_K,
         MIN_GEN_LENGTH,
+        MIN_REPETITION_PENALTY,
         MIN_TEMPERATURE,
+        MIN_TOP_K,
         SEQUENCE_LENGTH,
         STEP_GEN_LENGTH,
         STEP_TEMPERATURE,
+        VARIANT_ENHANCED,
+        VARIANT_ORIGINAL,
         VOCAB_SIZE,
         GenerationResult,
+        cached_load_enhanced_vocabularies,
         cached_load_evaluation_bundle,
         cached_load_model,
         cached_load_vocabularies,
         format_comparison_download_txt,
         format_generation_download_txt,
         generate_text_with_fallback,
+        get_enhanced_preset_prompts,
         get_preset_prompts,
+        validate_enhanced_prompt,
         validate_prompt,
     )
+    from app.creative_mode import (  # noqa: E402
+        ENHANCED_PARAM_COUNTS,
+        render_generated_output_card,
+        render_new_generation_workspace,
+        run_generation_for_variant,
+    )
+    from app.chat_mode import render_conversational_ai_page  # noqa: E402
 except ModuleNotFoundError:
     if str(APP_DIR) not in sys.path:
         sys.path.insert(0, str(APP_DIR))
     from ui_helpers import (  # type: ignore[no-redef] # noqa: E402
         DEFAULT_GEN_LENGTH,
         DEFAULT_RANDOM_SEED,
+        DEFAULT_REPETITION_PENALTY,
         DEFAULT_TEMPERATURE,
+        DEFAULT_TOP_K,
+        ENHANCED_SEQUENCE_LENGTH,
         MAX_GEN_LENGTH,
         MAX_RANDOM_SEED,
+        MAX_REPETITION_PENALTY,
         MAX_TEMPERATURE,
+        MAX_TOP_K,
         MIN_GEN_LENGTH,
+        MIN_REPETITION_PENALTY,
         MIN_TEMPERATURE,
+        MIN_TOP_K,
         SEQUENCE_LENGTH,
         STEP_GEN_LENGTH,
         STEP_TEMPERATURE,
+        VARIANT_ENHANCED,
+        VARIANT_ORIGINAL,
         VOCAB_SIZE,
         GenerationResult,
+        cached_load_enhanced_vocabularies,
         cached_load_evaluation_bundle,
         cached_load_model,
         cached_load_vocabularies,
         format_comparison_download_txt,
         format_generation_download_txt,
         generate_text_with_fallback,
+        get_enhanced_preset_prompts,
         get_preset_prompts,
+        validate_enhanced_prompt,
         validate_prompt,
     )
+    from creative_mode import (  # type: ignore[no-redef] # noqa: E402
+        ENHANCED_PARAM_COUNTS,
+        render_generated_output_card,
+        render_new_generation_workspace,
+        run_generation_for_variant,
+    )
+    from chat_mode import render_conversational_ai_page  # type: ignore[no-redef] # noqa: E402
 
 
 # ==========================================
@@ -89,6 +127,7 @@ NAV_ITEMS: list[tuple[str, str]] = [
     ("Model Comparison", ":material/compare_arrows:"),
     ("Evaluation & Analytics", ":material/analytics:"),
     ("About Project", ":material/info:"),
+    ("Conversational AI", ":material/chat:"),
 ]
 
 MODEL_PARAM_COUNTS: dict[str, int] = {
@@ -619,8 +658,13 @@ def _init_session_state(presets: dict[str, str]) -> None:
         "active_turn_index": None,
         "model_mode": "LSTM",
         "model_mode_last": "LSTM",
+        "gen_variant_select": VARIANT_ORIGINAL,
+        "compare_variant_radio": VARIANT_ORIGINAL,
         "gen_length_slider": DEFAULT_GEN_LENGTH,
         "temperature_slider": DEFAULT_TEMPERATURE,
+        "top_k_slider": DEFAULT_TOP_K,
+        "rep_penalty_slider": DEFAULT_REPETITION_PENALTY,
+        "stop_sentence_checkbox": False,
         "use_seed_checkbox": True,
         "seed_input": DEFAULT_RANDOM_SEED,
         "loaded_models": set(),
@@ -657,6 +701,10 @@ def _restore_history_turn(turn_index: int) -> None:
     st.session_state["prompt_text"] = turn["prompt"]
     st.session_state["model_mode"] = turn["mode"]
     st.session_state["model_mode_last"] = turn["mode"]
+    st.session_state["gen_variant_select"] = turn.get("variant", VARIANT_ORIGINAL)
+    if turn.get("variant") == VARIANT_ENHANCED:
+        st.session_state["top_k_slider"] = int(turn.get("top_k", DEFAULT_TOP_K))
+        st.session_state["rep_penalty_slider"] = float(turn.get("repetition_penalty", DEFAULT_REPETITION_PENALTY))
     st.session_state["gen_length_slider"] = int(turn["num_chars"])
     st.session_state["temperature_slider"] = float(turn["temperature"])
     if turn["random_seed"] is not None:
@@ -1111,18 +1159,14 @@ def _render_new_generation_page(
     id_to_char: dict[int, str],
     presets: dict[str, str],
 ) -> None:
-    """Render Page 1: centered Gemini-inspired AI writing conversation workspace."""
-    conversation_slot = st.container(key="conversation_thread")
-    _render_prompt_composer(char_to_id, id_to_char)
-
-    with conversation_slot:
-        history: list[dict[str, Any]] = st.session_state.get("chat_history", [])
-        if not history:
-            _render_welcome_empty_state(presets)
-        else:
-            active_idx = st.session_state.get("active_turn_index")
-            for idx, turn in enumerate(history):
-                _render_conversation_turn(idx, turn, is_restored=(active_idx == idx and len(history) > 1))
+    """Render Page 1 via creative_mode supporting Original (65) and Enhanced (96) models."""
+    render_new_generation_workspace(
+        orig_char_to_id=char_to_id,
+        orig_id_to_char=id_to_char,
+        orig_presets=presets,
+        on_pick_preset=_apply_starter_prompt,
+        on_randomize_seed=_randomize_seed,
+    )
 
 
 # ==========================================
@@ -1145,28 +1189,52 @@ def _render_model_comparison_page(
     st.markdown('<h1 class="page-heading">Model Comparison</h1>', unsafe_allow_html=True)
     st.markdown(
         '<p class="page-subtitle">'
-        "Run LSTM and GRU on identical inputs to inspect fluency, speed, and style."
+        "Run LSTM and GRU on identical inputs across Original (65) or Enhanced (96) models."
         "</p>",
         unsafe_allow_html=True,
     )
 
     with st.container(border=True):
+        comp_variant = str(
+            st.radio(
+                "Model Version",
+                options=[VARIANT_ORIGINAL, VARIANT_ENHANCED],
+                horizontal=True,
+                key="compare_variant_radio",
+            )
+        )
+        is_enh_comp = comp_variant == VARIANT_ENHANCED
+        if is_enh_comp:
+            try:
+                active_c2i, _ = cached_load_enhanced_vocabularies()
+                active_presets = get_enhanced_preset_prompts(active_c2i)
+            except FileNotFoundError as err:
+                st.error(f"Enhanced vocabulary file is missing: {err}")
+                return
+        else:
+            active_c2i = char_to_id
+            active_presets = presets
+
         c_left, c_right = st.columns([2.2, 1.3], gap="large")
         with c_left:
             st.selectbox(
                 "Starter Prompt",
-                options=["Custom prompt", *presets.keys()],
+                options=["Custom prompt", *active_presets.keys()],
                 key="compare_preset_select",
                 on_change=_on_compare_preset_change,
-                args=(presets,),
+                args=(active_presets,),
             )
             comp_prompt = st.text_area(
                 "Starting Prompt",
                 key="compare_prompt_text",
                 height=105,
-                placeholder="Enter a Shakespeare prompt...",
+                placeholder="Enter a starting prompt...",
             )
-            comp_status = validate_prompt(comp_prompt, char_to_id)
+            comp_status = (
+                validate_enhanced_prompt(comp_prompt, active_c2i, sequence_length=ENHANCED_SEQUENCE_LENGTH)
+                if is_enh_comp
+                else validate_prompt(comp_prompt, active_c2i)
+            )
             if not comp_status.is_valid:
                 st.error(comp_status.error_message)
 
@@ -1187,6 +1255,26 @@ def _render_model_comparison_page(
                 step=STEP_GEN_LENGTH,
                 key="compare_len_slider",
             )
+            if is_enh_comp:
+                comp_topk = st.slider(
+                    "Top-K Filter (0 disables)",
+                    min_value=MIN_TOP_K,
+                    max_value=MAX_TOP_K,
+                    value=DEFAULT_TOP_K,
+                    step=1,
+                    key="compare_topk_slider",
+                )
+                comp_rep = st.slider(
+                    "Repetition Penalty",
+                    min_value=MIN_REPETITION_PENALTY,
+                    max_value=MAX_REPETITION_PENALTY,
+                    value=DEFAULT_REPETITION_PENALTY,
+                    step=0.05,
+                    key="compare_rep_slider",
+                )
+            else:
+                comp_topk = 0
+                comp_rep = 1.0
             comp_use_seed = st.checkbox("Fix random seed", value=True, key="compare_use_seed")
             s_c1, s_c2 = st.columns([2, 1], vertical_alignment="bottom")
             with s_c1:
@@ -1220,13 +1308,16 @@ def _render_model_comparison_page(
 
     if run_compare and comp_status.is_valid:
         try:
-            st.session_state["last_comparison"] = _run_generation_request(
+            st.session_state["last_comparison"] = run_generation_for_variant(
+                variant=comp_variant,
                 mode="Compare Both",
                 prompt_text=comp_prompt,
-                char_to_id=char_to_id,
-                id_to_char=id_to_char,
+                orig_char_to_id=char_to_id,
+                orig_id_to_char=id_to_char,
                 num_chars=int(comp_len),
                 temperature=float(comp_temp),
+                top_k=int(comp_topk),
+                repetition_penalty=float(comp_rep),
                 random_seed=int(comp_seed) if comp_use_seed else None,
                 use_seed=comp_use_seed,
             )
@@ -1245,15 +1336,16 @@ def _render_model_comparison_page(
         st.markdown('<h2 class="section-heading">Generated Outputs</h2>', unsafe_allow_html=True)
         col_l, col_g = st.columns(2, gap="large")
         with col_l:
-            _render_generated_output_block(lstm_res, key_prefix="comp_page_lstm", show_params=True)
+            render_generated_output_card(lstm_res, key_prefix="comp_page_lstm", show_params=True)
         with col_g:
             st.markdown('<div class="compare-col-divider">', unsafe_allow_html=True)
-            _render_generated_output_block(gru_res, key_prefix="comp_page_gru", show_params=True)
+            render_generated_output_card(gru_res, key_prefix="comp_page_gru", show_params=True)
             st.markdown("</div>", unsafe_allow_html=True)
 
         st.markdown('<h2 class="section-heading">Comparison Statistics</h2>', unsafe_allow_html=True)
         stats_df = pd.DataFrame(
             [
+                {"Metric": "Model version", "LSTM": lstm_res.model_variant, "GRU": gru_res.model_variant},
                 {"Metric": "Character count", "LSTM": str(lstm_res.num_chars_generated), "GRU": str(gru_res.num_chars_generated)},
                 {"Metric": "Word count", "LSTM": str(lstm_res.metrics["word_count"]), "GRU": str(gru_res.metrics["word_count"])},
                 {"Metric": "Generation time (s)", "LSTM": f"{lstm_res.elapsed_seconds:.3f}", "GRU": f"{gru_res.elapsed_seconds:.3f}"},
@@ -1278,16 +1370,28 @@ def _render_model_comparison_page(
         st.caption("Click Compare Models above or run Compare Both from New Generation to inspect outputs.")
 
     with st.expander("Model architecture specifications", expanded=False):
-        arch_df = pd.DataFrame(
-            [
-                {"Specification": "Input sequence shape", "LSTM (LSTM_Model)": "(None, 100), int32", "GRU (GRU_Model)": "(None, 100), int32"},
-                {"Specification": "Embedding dimension", "LSTM (LSTM_Model)": "65 -> 128 (8,320 params)", "GRU (GRU_Model)": "65 -> 128 (8,320 params)"},
-                {"Specification": "Recurrent layer", "LSTM (LSTM_Model)": "LSTM(128, return_sequences=True)", "GRU (GRU_Model)": "GRU(128, return_sequences=True)"},
-                {"Specification": "Recurrent parameters", "LSTM (LSTM_Model)": "131,584", "GRU (GRU_Model)": "99,072"},
-                {"Specification": "Output dimensions", "LSTM (LSTM_Model)": "Dense(65, linear) -> (None, 100, 65)", "GRU (GRU_Model)": "Dense(65, linear) -> (None, 100, 65)"},
-                {"Specification": "Total trainable parameters", "LSTM (LSTM_Model)": "148,289", "GRU (GRU_Model)": "115,777"},
-            ]
-        )
+        if is_enh_comp:
+            arch_df = pd.DataFrame(
+                [
+                    {"Specification": "Input sequence shape", "LSTM (Enhanced)": "(None, 160), int32", "GRU (Enhanced)": "(None, 160), int32"},
+                    {"Specification": "Embedding dimension", "LSTM (Enhanced)": "96 -> 128 (12,288 params)", "GRU (Enhanced)": "96 -> 128 (12,288 params)"},
+                    {"Specification": "Recurrent layer", "LSTM (Enhanced)": "LSTM(128, return_sequences=True)", "GRU (Enhanced)": "GRU(128, return_sequences=True)"},
+                    {"Specification": "Recurrent parameters", "LSTM (Enhanced)": "131,584 (transferred)", "GRU (Enhanced)": "99,072 (transferred)"},
+                    {"Specification": "Output dimensions", "LSTM (Enhanced)": "Dense(96, linear) -> (None, 160, 96)", "GRU (Enhanced)": "Dense(96, linear) -> (None, 160, 96)"},
+                    {"Specification": "Total trainable parameters", "LSTM (Enhanced)": f"{ENHANCED_PARAM_COUNTS['LSTM']:,}", "GRU (Enhanced)": f"{ENHANCED_PARAM_COUNTS['GRU']:,}"},
+                ]
+            )
+        else:
+            arch_df = pd.DataFrame(
+                [
+                    {"Specification": "Input sequence shape", "LSTM (LSTM_Model)": "(None, 100), int32", "GRU (GRU_Model)": "(None, 100), int32"},
+                    {"Specification": "Embedding dimension", "LSTM (LSTM_Model)": "65 -> 128 (8,320 params)", "GRU (GRU_Model)": "65 -> 128 (8,320 params)"},
+                    {"Specification": "Recurrent layer", "LSTM (LSTM_Model)": "LSTM(128, return_sequences=True)", "GRU (GRU_Model)": "GRU(128, return_sequences=True)"},
+                    {"Specification": "Recurrent parameters", "LSTM (LSTM_Model)": "131,584", "GRU (GRU_Model)": "99,072"},
+                    {"Specification": "Output dimensions", "LSTM (LSTM_Model)": "Dense(65, linear) -> (None, 100, 65)", "GRU (LSTM_Model)": "Dense(65, linear) -> (None, 100, 65)"},
+                    {"Specification": "Total trainable parameters", "LSTM (LSTM_Model)": "148,289", "GRU (GRU_Model)": "115,777"},
+                ]
+            )
         st.dataframe(arch_df, hide_index=True, width="stretch")
 
 
@@ -1749,6 +1853,8 @@ def main() -> None:
         _render_model_comparison_page(char_to_id, id_to_char, presets)
     elif active_page == "Evaluation & Analytics":
         _render_evaluation_page()
+    elif active_page == "Conversational AI":
+        render_conversational_ai_page()
     else:
         _render_about_page()
 

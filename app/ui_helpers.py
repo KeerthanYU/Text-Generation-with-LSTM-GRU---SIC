@@ -29,6 +29,39 @@ def ensure_project_root_on_sys_path() -> Path:
 
 ensure_project_root_on_sys_path()
 
+from src.conversation import (  # noqa: E402
+    CHAT_STARTER_PROMPTS,
+    DEFAULT_CHAT_LENGTH,
+    DEFAULT_CHAT_REPETITION_PENALTY,
+    DEFAULT_CHAT_TEMPERATURE,
+    DEFAULT_CHAT_TOP_K,
+    DEFAULT_ENHANCED_TEMPERATURE,
+    DEFAULT_REPETITION_PENALTY,
+    DEFAULT_TOP_K,
+    ENHANCED_CHAR_TO_ID_PATH,
+    ENHANCED_ID_TO_CHAR_PATH,
+    ENHANCED_MODEL_PATHS,
+    ENHANCED_PRESET_PROMPTS,
+    ENHANCED_SEQUENCE_LENGTH,
+    ENHANCED_VOCAB_SIZE,
+    MAX_CHAT_LENGTH,
+    MAX_REPETITION_PENALTY,
+    MAX_TOP_K,
+    MIN_CHAT_LENGTH,
+    MIN_REPETITION_PENALTY,
+    MIN_TOP_K,
+    ChatTurnResult,
+    EnhancedGenerationResult,
+    EnhancedPromptValidation,
+    generate_chat_reply,
+    generate_enhanced_text,
+    get_chat_starter_prompts,
+    get_enhanced_preset_prompts,
+    load_enhanced_model,
+    load_enhanced_vocabularies,
+    validate_enhanced_prompt,
+    warmup_enhanced_model,
+)
 from src.evaluation import (  # noqa: E402
     DEFAULT_SEED_PROMPTS,
     SEQUENCE_LENGTH as EVAL_SEQUENCE_LENGTH,
@@ -39,6 +72,10 @@ from src.evaluation import (  # noqa: E402
     summarize_history,
 )
 from src.generation import SEQUENCE_LENGTH as GEN_SEQUENCE_LENGTH, generate_text  # noqa: E402
+
+VARIANT_ORIGINAL = "Original (Shakespeare · 65)"
+VARIANT_ENHANCED = "Enhanced (Modern & Chat · 96)"
+ENHANCED_CURVES_PATH = PROJECT_ROOT / "results_enhanced" / "enhanced_training_curves.png"
 
 
 # ==========================================
@@ -187,6 +224,10 @@ class GenerationResult:
     chars_per_second: float
     metrics: dict[str, Any]
     engine_used: str
+    top_k: int = 0
+    repetition_penalty: float = 1.0
+    model_variant: str = "Original"
+    stop_reason: str = "max_length"
 
 
 # ==========================================
@@ -823,16 +864,31 @@ def format_generation_download_txt(result: GenerationResult) -> str:
     lines = [
         "=== Character-Level Text Generation Output ===",
         f"Model: {result.model_name} ({result.checkpoint_name})",
-        f"Prompt: {result.prompt!r}",
-        f"Temperature: {result.temperature}",
-        f"Generation Length: {result.num_chars_generated} characters",
-        f"Random Seed: {seed_label}",
-        f"Generation Time: {result.elapsed_seconds:.3f} s ({result.chars_per_second:.1f} chars/s)",
-        "==============================================",
-        "",
-        result.full_text,
-        "",
     ]
+    if result.model_variant != "Original":
+        lines.append(f"Variant: {result.model_variant} (160-char context, 96-char vocab)")
+    lines.extend(
+        [
+            f"Prompt: {result.prompt!r}",
+            f"Temperature: {result.temperature}",
+        ]
+    )
+    if result.top_k > 0 or result.repetition_penalty > 1.0:
+        lines.append(
+            f"Sampling Controls: Top-K={result.top_k or 'Disabled'}, "
+            f"Repetition Penalty={result.repetition_penalty:.2f}, Stop={result.stop_reason}"
+        )
+    lines.extend(
+        [
+            f"Generation Length: {result.num_chars_generated} characters",
+            f"Random Seed: {seed_label}",
+            f"Generation Time: {result.elapsed_seconds:.3f} s ({result.chars_per_second:.1f} chars/s)",
+            "==============================================",
+            "",
+            result.full_text,
+            "",
+        ]
+    )
     return "\n".join(lines)
 
 
@@ -848,21 +904,53 @@ def format_comparison_download_txt(
     )
     lines = [
         "=== LSTM vs GRU Text Generation Comparison ===",
+        f"Variant: {lstm_result.model_variant}",
         f"Prompt: {lstm_result.prompt!r}",
         f"Temperature: {lstm_result.temperature}",
-        f"Generation Length: {lstm_result.num_chars_requested} characters",
-        f"Random Seed: {seed_label}",
-        f"LSTM Time: {lstm_result.elapsed_seconds:.3f} s ({lstm_result.chars_per_second:.1f} chars/s)",
-        f"GRU Time:  {gru_result.elapsed_seconds:.3f} s ({gru_result.chars_per_second:.1f} chars/s)",
-        "==============================================",
-        "",
-        "--- LSTM Output ---",
-        lstm_result.full_text,
-        "",
-        "--- GRU Output ---",
-        gru_result.full_text,
+    ]
+    if lstm_result.top_k > 0 or lstm_result.repetition_penalty > 1.0:
+        lines.append(
+            f"Sampling Controls: Top-K={lstm_result.top_k or 'Disabled'}, "
+            f"Repetition Penalty={lstm_result.repetition_penalty:.2f}"
+        )
+    lines.extend(
+        [
+            f"Generation Length: {lstm_result.num_chars_requested} characters",
+            f"Random Seed: {seed_label}",
+            f"LSTM Time: {lstm_result.elapsed_seconds:.3f} s ({lstm_result.chars_per_second:.1f} chars/s)",
+            f"GRU Time:  {gru_result.elapsed_seconds:.3f} s ({gru_result.chars_per_second:.1f} chars/s)",
+            "==============================================",
+            "",
+            "--- LSTM Output ---",
+            lstm_result.full_text,
+            "",
+            "--- GRU Output ---",
+            gru_result.full_text,
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def format_chat_transcript_txt(turns: list[dict[str, Any]]) -> str:
+    """Format multi-turn Conversational AI session into a downloadable plain text transcript."""
+    lines = [
+        "=== SIC Neural Text Studio — Conversational AI Transcript ===",
+        "Models: Character-Level Enhanced LSTM / GRU (160-char context, 96-char vocab)",
+        "Note: Generated locally without Transformers or external LLM APIs.",
+        "================================================================",
         "",
     ]
+    for idx, turn in enumerate(turns, start=1):
+        lines.append(f"[Turn {idx} · {turn.get('model_name', 'LSTM')} Enhanced]")
+        lines.append(f"USER: {turn.get('user_message', '')}")
+        lines.append(f"ASSISTANT: {turn.get('reply', '')}")
+        lines.append(
+            f"  Metrics: {turn.get('num_chars_generated', 0)} chars | "
+            f"{turn.get('elapsed_seconds', 0.0):.2f}s | Temp {turn.get('temperature', 0.65):.2f} | "
+            f"Top-K {turn.get('top_k', 0) or 'Off'} | Rep {turn.get('repetition_penalty', 1.0):.2f}"
+        )
+        lines.append("")
     return "\n".join(lines)
 
 
@@ -882,6 +970,71 @@ def cached_load_model(model_name: str) -> tf.keras.Model:
     model = load_trained_model(model_name)
     warmup_compiled_model(model)
     return model
+
+
+@st.cache_data(show_spinner=False)
+def cached_load_enhanced_vocabularies() -> tuple[dict[str, int], dict[int, str]]:
+    """Streamlit-cached loader for the expanded 96-character vocabulary mappings."""
+    return load_enhanced_vocabularies()
+
+
+@st.cache_resource(show_spinner="Loading enhanced model...")
+def cached_load_enhanced_model(model_name: str) -> tf.keras.Model:
+    """Streamlit-cached loader for lstm_enhanced.keras or gru_enhanced.keras with warmup."""
+    model = load_enhanced_model(model_name)
+    warmup_enhanced_model(model)
+    return model
+
+
+def generate_text_enhanced_for_ui(
+    model: tf.keras.Model,
+    model_name: str,
+    seed_text: str,
+    char_to_id: dict[str, int],
+    id_to_char: dict[int, str],
+    *,
+    num_chars: int = DEFAULT_GEN_LENGTH,
+    temperature: float = DEFAULT_ENHANCED_TEMPERATURE,
+    top_k: int = DEFAULT_TOP_K,
+    repetition_penalty: float = DEFAULT_REPETITION_PENALTY,
+    stop_on_sentence_end: bool = False,
+    random_seed: int | None = None,
+    use_seed: bool = False,
+) -> GenerationResult:
+    """Adapter mapping EnhancedGenerationResult cleanly onto GenerationResult for UI sharing."""
+    enh: EnhancedGenerationResult = generate_enhanced_text(
+        model=model,
+        model_name=model_name,
+        seed_text=seed_text,
+        char_to_id=char_to_id,
+        id_to_char=id_to_char,
+        num_chars=num_chars,
+        temperature=temperature,
+        top_k=top_k,
+        repetition_penalty=repetition_penalty,
+        stop_on_sentence_end=stop_on_sentence_end,
+        random_seed=random_seed,
+        use_seed=use_seed,
+    )
+    return GenerationResult(
+        model_name=enh.model_name,
+        checkpoint_name=enh.checkpoint_name,
+        prompt=enh.prompt,
+        full_text=enh.full_text,
+        continuation=enh.continuation,
+        num_chars_requested=enh.num_chars_requested,
+        num_chars_generated=enh.num_chars_generated,
+        temperature=enh.temperature,
+        random_seed=enh.random_seed,
+        elapsed_seconds=enh.elapsed_seconds,
+        chars_per_second=enh.chars_per_second,
+        metrics=enh.metrics,
+        engine_used=enh.engine_used,
+        top_k=enh.top_k,
+        repetition_penalty=enh.repetition_penalty,
+        model_variant="Enhanced",
+        stop_reason=enh.stop_reason,
+    )
 
 
 @st.cache_data(show_spinner=False)
