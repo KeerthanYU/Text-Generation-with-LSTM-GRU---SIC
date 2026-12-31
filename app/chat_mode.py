@@ -120,8 +120,9 @@ def _render_chat_welcome(char_to_id: dict[str, int]) -> None:
         '<div class="welcome-wrap">'
         '<h1 class="welcome-title">Conversational AI (Character-Level)</h1>'
         '<p class="welcome-subtitle">'
-        "Send a short message to test multi-turn pattern generation using our "
-        "Enhanced LSTM and GRU checkpoints."
+        "Test local multi-turn pattern generation (<code>USER:</code> / <code>ASSISTANT:</code> over a "
+        "160-character context) using our Enhanced <strong>LSTM 2.0</strong> and "
+        "<strong>GRU 2.0</strong> recurrent networks."
         "</p>"
         "</div>",
         unsafe_allow_html=True,
@@ -165,9 +166,11 @@ def _render_chat_turns(turns: list[dict[str, Any]]) -> None:
         )
 
         seed_txt = f"Seed {turn['random_seed']}" if turn["random_seed"] is not None else "Random"
+        elapsed = float(turn.get("elapsed_seconds", 0.0))
+        cps = (turn["num_chars_generated"] / elapsed) if elapsed > 0 else 0.0
         st.markdown(
             f'<div class="inline-meta">'
-            f"{turn['num_chars_generated']} chars · {turn['elapsed_seconds']:.2f}s · "
+            f"{turn['num_chars_generated']} chars · {elapsed:.2f}s ({cps:.1f} chars/s) · "
             f"Temp {turn['temperature']:.2f} · Top-K {turn['top_k'] or 'Off'} · "
             f"Rep {turn['repetition_penalty']:.2f} · Context {turn['context_chars_used']}/{ENHANCED_SEQUENCE_LENGTH} chars · "
             f"Stop: {turn['stop_reason']} · {seed_txt}"
@@ -189,6 +192,15 @@ def _render_chat_turns(turns: list[dict[str, Any]]) -> None:
 def render_conversational_ai_page() -> None:
     """Render Page 5: transparent character-level LSTM/GRU Conversational AI workspace."""
     _ensure_chat_state()
+
+    st.markdown('<h1 class="page-heading">Conversational AI</h1>', unsafe_allow_html=True)
+    st.markdown(
+        '<p class="page-subtitle">'
+        "Interactive character-level <code>USER:</code> / <code>ASSISTANT:</code> pattern generation powered by "
+        "<strong>LSTM 2.0</strong> and <strong>GRU 2.0</strong> (96-char vocabulary, 160-char context window)."
+        "</p>",
+        unsafe_allow_html=True,
+    )
 
     try:
         enh_c2i, enh_i2c = cached_load_enhanced_vocabularies()

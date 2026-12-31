@@ -340,6 +340,9 @@ class TestStreamlitAppEndToEnd(unittest.TestCase):
         at.button(key="nav_btn_2").click().run()
         self.assertFalse(at.exception)
         self.assertEqual(at.session_state["nav_page"], "Evaluation & Analytics")
+        # Option 1 defaults Evaluation & Analytics to Stage 4; switch to Baseline 1.0 Study for 11-graph regression checks
+        at.radio(key="eval_scope_selector").set_value("Baseline 1.0 Study (11 Graphs)").run()
+        self.assertFalse(at.exception)
         self.assertEqual(len(at.get("arrow_vega_lite_chart")), 4)
         self.assertEqual(
             [t.label for t in at.tabs],
@@ -358,7 +361,7 @@ class TestStreamlitAppEndToEnd(unittest.TestCase):
         at.button(key="nav_btn_3").click().run()
         self.assertFalse(at.exception)
         self.assertEqual(at.session_state["nav_page"], "About Project")
-        self.assertTrue(any("About SIC Neural Text Studio" in md.value for md in at.markdown))
+        self.assertTrue(any("About SIC — Neural Text Studio" in md.value for md in at.markdown))
 
         # Reset conversation cleanly via + New generation button
         at.button(key="new_gen_btn").click().run()
@@ -522,24 +525,82 @@ class TestStreamlitAppEndToEnd(unittest.TestCase):
         at.run()
         self.assertFalse(at.exception)
 
-        # Navigate to Evaluation & Analytics and verify Stage 4 scope toggle works cleanly
+        # Option 1: Navigating to Evaluation & Analytics defaults directly to All 4 Versions — Stage 4 Evaluation
         at.button(key="nav_btn_2").click().run()
         self.assertFalse(at.exception)
         self.assertEqual(at.session_state["nav_page"], "Evaluation & Analytics")
         self.assertEqual(
             list(at.radio(key="eval_scope_selector").options),
-            ["Baseline 1.0 Study (11 Graphs)", "All 4 Versions — Stage 4 Evaluation"],
+            ["All 4 Versions — Stage 4 Evaluation", "Baseline 1.0 Study (11 Graphs)"],
         )
-
-        # Switch to Stage 4 Four-Model Evaluation view
-        at.radio(key="eval_scope_selector").set_value("All 4 Versions — Stage 4 Evaluation").run()
-        self.assertFalse(at.exception)
+        self.assertEqual(
+            at.radio(key="eval_scope_selector").value,
+            "All 4 Versions — Stage 4 Evaluation",
+        )
         self.assertTrue(any("Fair Evaluation Notice" in info.value for info in at.info))
-        self.assertEqual(len(at.get("arrow_vega_lite_chart")), 4)
+        self.assertEqual(len(at.get("arrow_vega_lite_chart")), 6)
         total_imgs = sum(len(blk.proto.imgs) for blk in at.get("imgs"))
         self.assertEqual(total_imgs, 4)
-        self.assertTrue(any("stage 4" in b.label.lower() for b in at.get("download_button")))
+        self.assertTrue(any("stage 4 results csv" in b.label.lower() for b in at.get("download_button")))
+        self.assertTrue(any("stage 4 report" in b.label.lower() for b in at.get("download_button")))
         self.assertTrue(any("Four-Model Performance Comparison" in md.value for md in at.markdown))
+        self.assertTrue(any("Evaluation Methodology & Limitations" in md.value for md in at.markdown))
+
+        # Switch Stage 4 sample case to a 96-char Version-2.0-only prompt to inspect skip disclosure
+        at.selectbox(key="stage4_sample_case_select").set_value(4).run()
+        self.assertFalse(at.exception)
+        self.assertTrue(any("Strict non-substitution skip" in w.value for w in at.warning))
+
+    def test_stage5_about_overview_and_ux_polish(self) -> None:
+        from app import ui_helpers as h
+
+        catalog = h.load_project_dataset_catalog()
+        self.assertEqual(catalog["v1"]["dataset_id"], "sarnab/Shakespeare_Corpus")
+        self.assertEqual(catalog["v1"]["license"], "MIT")
+        self.assertIn("sources", catalog["v2_manifest"])
+        report_texts = h.load_stage4_report_texts()
+        self.assertIn("report_md", report_texts)
+
+        app_path = str(PROJECT_ROOT / "app" / "app.py")
+        at = AppTest.from_file(app_path, default_timeout=60)
+        at.run()
+        self.assertFalse(at.exception)
+
+        # New Generation welcome overview guide renders cleanly
+        self.assertTrue(any("LSTM 1.0" in md.value and "LSTM 2.0" in md.value and "160 chars" in md.value for md in at.markdown))
+
+        # Model Comparison quick switch resets preset dropdown cleanly
+        at.button(key="nav_btn_1").click().run()
+        at.button(key="comp_quick_v2").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(list(at.session_state["compare_models_multiselect"]), ["LSTM 2.0", "GRU 2.0"])
+        self.assertEqual(at.session_state["compare_preset_select"], "Custom prompt")
+
+        # About Project renders all 4 model specs, dataset licenses, editable placeholders, and GitHub URL
+        at.button(key="nav_btn_3").click().run()
+        self.assertFalse(at.exception)
+        md_blob = "\n".join(m.value for m in at.markdown)
+        self.assertIn("About SIC — Neural Text Studio", md_blob)
+        self.assertIn("Version 1.0 Architecture", md_blob)
+        self.assertIn("Version 2.0 Architecture", md_blob)
+        self.assertIn("Model Limitations & Scope", md_blob)
+        self.assertIn("KeerthanYU/Text-Generation-with-LSTM-GRU---SIC", md_blob)
+        self.assertIn("not", md_blob.lower())
+        self.assertIn("ChatGPT-equivalent", md_blob)
+        self.assertIn("[Editable placeholder:", at.session_state["about_institution_note"])
+
+        at.text_input(key="about_institution_note").set_value("SIC Batch 2027 · Demo").run()
+        self.assertEqual(at.session_state["about_institution_note"], "SIC Batch 2027 · Demo")
+        at.button(key="about_reset_placeholders_btn").click().run()
+        self.assertFalse(at.exception)
+        self.assertIn("[Editable placeholder:", at.session_state["about_institution_note"])
+
+        # Conversational AI renders clean heading and valid HTML tags (no literal backticks in subtitle HTML)
+        at.button(key="nav_btn_4").click().run()
+        self.assertFalse(at.exception)
+        chat_mds = "\n".join(m.value for m in at.markdown)
+        self.assertIn("Conversational AI", chat_mds)
+        self.assertIn("<code>USER:</code>", chat_mds)
 
 
 if __name__ == "__main__":

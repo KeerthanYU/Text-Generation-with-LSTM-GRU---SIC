@@ -185,7 +185,7 @@ def render_generated_output_card(
     seed_part = f"Seed {result.random_seed}" if result.random_seed is not None else "Random seed"
     meta_parts = [
         f"{result.num_chars_generated} characters",
-        f"{result.elapsed_seconds:.2f}s",
+        f"{result.elapsed_seconds:.2f}s ({result.chars_per_second:.1f} chars/s)",
         f"Temp {result.temperature:.2f}",
     ]
     if spec is not None and spec.generation == "2.0":
@@ -358,6 +358,22 @@ def _render_welcome_screen(
                     args=("prompt_text", prompt_val),
                     width="stretch",
                 )
+
+    with st.container(key="welcome_overview_panel"):
+        with st.expander("Project Overview & Model Version Guide (1.0 vs 2.0)", expanded=False):
+            st.markdown(
+                "**SIC — Neural Text Studio** demonstrates autoregressive **character-level text generation** "
+                "using matched **LSTM** and **GRU** TensorFlow/Keras models trained end-to-end across two generations:\n\n"
+                "| Version | Domain & Dataset | Vocabulary | Context | Parameters |\n"
+                "|---|---|---:|---:|---:|\n"
+                "| **LSTM 1.0** (`LSTM_best.keras`) | Shakespeare Corpus | 65 chars | 100 chars | 148,289 |\n"
+                "| **GRU 1.0** (`GRU_best.keras`) | Shakespeare Corpus | 65 chars | 100 chars | 115,777 |\n"
+                "| **LSTM 2.0** (`lstm_enhanced.keras`) | Shakespeare + WikiText-2 + TinyStories + OpenAssistant | 96 chars | 160 chars | 156,256 |\n"
+                "| **GRU 2.0** (`gru_enhanced.keras`) | Shakespeare + WikiText-2 + TinyStories + OpenAssistant | 96 chars | 160 chars | 123,744 |\n\n"
+                "All models run locally on integer character IDs without Transformers or external APIs and are "
+                "scoped to character-level pattern continuation rather than ChatGPT-scale reasoning. "
+                "Open **Evaluation & Analytics** for Stage 4 benchmarks or **About Project** for full pipeline & license details."
+            )
 
 
 def render_new_generation_workspace(
@@ -574,11 +590,14 @@ def render_new_generation_workspace(
             except ValueError as val_err:
                 st.error(f"Input validation error: {val_err}")
             except FileNotFoundError as file_err:
-                st.error(f"Required model or vocabulary file is missing: {file_err}")
+                st.error(
+                    f"Required model or vocabulary file is missing: {file_err}. "
+                    "Verify you are launching from the repository root with all `models/` and `data/` files present."
+                )
             except Exception:
                 st.error(
                     "An unexpected error occurred while loading the model or generating text. "
-                    "Please verify the environment and try again."
+                    "Please check your inputs or switch model versions and try again."
                 )
 
     with conversation_slot:

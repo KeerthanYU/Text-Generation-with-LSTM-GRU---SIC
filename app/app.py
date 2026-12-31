@@ -38,6 +38,7 @@ try:
         MIN_TEMPERATURE,
         MIN_TOP_K,
         MODEL_VERSION_SPECS,
+        PROJECT_GITHUB_URL,
         SEQUENCE_LENGTH,
         STEP_GEN_LENGTH,
         STEP_TEMPERATURE,
@@ -45,7 +46,9 @@ try:
         GenerationResult,
         cached_load_enhanced_vocabularies,
         cached_load_evaluation_bundle,
+        cached_load_project_dataset_catalog,
         cached_load_stage4_evaluation_bundle,
+        cached_load_stage4_report_texts,
         cached_load_vocabularies,
         format_multi_comparison_download_txt,
         get_enhanced_preset_prompts,
@@ -79,6 +82,7 @@ except ModuleNotFoundError:
         MIN_TEMPERATURE,
         MIN_TOP_K,
         MODEL_VERSION_SPECS,
+        PROJECT_GITHUB_URL,
         SEQUENCE_LENGTH,
         STEP_GEN_LENGTH,
         STEP_TEMPERATURE,
@@ -86,7 +90,9 @@ except ModuleNotFoundError:
         GenerationResult,
         cached_load_enhanced_vocabularies,
         cached_load_evaluation_bundle,
+        cached_load_project_dataset_catalog,
         cached_load_stage4_evaluation_bundle,
+        cached_load_stage4_report_texts,
         cached_load_vocabularies,
         format_multi_comparison_download_txt,
         get_enhanced_preset_prompts,
@@ -627,6 +633,51 @@ section[data-testid="stSidebar"] [class*="st-key-hist_btn_"] button:hover {
   font-weight: 500;
   margin: 0 0.35rem 0.35rem 0;
 }
+.st-key-welcome_overview_panel {
+  max-width: 760px;
+  margin: 0 auto 1rem auto;
+}
+.st-key-eval_scope_selector [role="radiogroup"] {
+  background-color: #F0F4F9;
+  border: 1px solid #DDE3EA;
+  border-radius: 999px;
+  padding: 3px 6px;
+  gap: 4px;
+}
+.st-key-eval_scope_selector [role="radiogroup"] label {
+  border-radius: 999px;
+  padding: 0.24rem 0.75rem;
+  margin: 0 !important;
+}
+.st-key-eval_scope_selector [role="radiogroup"] label:has(input:checked) {
+  background-color: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  font-weight: 600;
+  color: #0B57D0;
+}
+.scope-callout {
+  background-color: #F8FAFC;
+  border: 1px solid #DDE3EA;
+  border-radius: 12px;
+  padding: 0.9rem 1.05rem;
+  font-size: 0.90rem;
+  line-height: 1.55;
+  color: #1F1F1F;
+  margin: 0.45rem 0 0.85rem 0;
+}
+@media (max-width: 900px) {
+  .kpi-card {
+   margin-bottom: 0.6rem;
+  }
+  .pipeline-step {
+   margin-bottom: 0.45rem;
+  }
+  .st-key-eval_scope_selector [role="radiogroup"],
+  .st-key-chat_model_select [role="radiogroup"] {
+   flex-wrap: wrap;
+   border-radius: 16px;
+  }
+}
 </style>
 """.strip()
     st.markdown(raw_css, unsafe_allow_html=True)
@@ -881,6 +932,7 @@ def _on_compare_preset_change(presets: dict[str, str]) -> None:
 def _set_compare_preset_versions(versions: list[str]) -> None:
     """Set Model Comparison version selection cleanly from quick-select pills."""
     st.session_state["compare_models_multiselect"] = versions
+    st.session_state["compare_preset_select"] = "Custom prompt"
 
 
 def _render_model_comparison_page(
@@ -1460,24 +1512,114 @@ def _render_tab_diagnostics_and_all(
     _render_png_grid(graphs)
 
 
+def _render_stage4_kpi_card(
+    col: Any,
+    title: str,
+    lines: list[tuple[str, str, str]],
+) -> None:
+    """Render a compact 4-version Stage 4 KPI card with consistent LSTM/GRU colors."""
+    rows_html = "".join(
+        f'<div><span style="color:{color}; font-weight:600;">{html.escape(label)}</span> '
+        f'<span>{html.escape(val)}</span></div>'
+        for label, color, val in lines
+    )
+    with col:
+        st.markdown(
+            f'<div class="kpi-card">'
+            f'<div class="kpi-label">{html.escape(title)}</div>'
+            f'<div class="kpi-values">{rows_html}</div>'
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+
+
 def _render_stage4_evaluation_section(stage4_bundle: dict[str, Any]) -> None:
     """Render the comprehensive Stage 4 four-model benchmark dashboard."""
     summary = stage4_bundle["summary"]
     models_data = summary["models"]
     common_meta = summary.get("common_eval_metadata", {})
+    gen_quality = summary.get("generation_quality", {})
     versions = ["LSTM 1.0", "GRU 1.0", "LSTM 2.0", "GRU 2.0"]
+    version_colors = {
+        "LSTM 1.0": LSTM_COLOR,
+        "GRU 1.0": GRU_COLOR,
+        "LSTM 2.0": "#4285F4",
+        "GRU 2.0": "#26A69A",
+    }
     version_scale = alt.Scale(
         domain=versions,
-        range=[LSTM_COLOR, GRU_COLOR, "#4285F4", "#26A69A"],
+        range=[version_colors[v] for v in versions],
     )
 
     st.info(
         "**Fair Evaluation Notice:** Version 1.0 (`65`-char Shakespeare, `seq_len=100`) and Version 2.0 "
-        "(`96`-char multi-domain, `seq_len=160`) use distinct vocabularies, context windows, and test sets. "
+        "(`96`-char multi-domain, `seq_len=160`) optimize over different vocabularies and dataset mixes. "
         "Native held-out benchmarks compare **LSTM vs GRU within each generation**; the **controlled leak-free "
         f"common benchmark (`{common_meta.get('common_leak_free_count', 0):,}` sequences)** evaluates strictly "
         "shared `0..64` inputs unseen by all four models with zero character substitution."
     )
+
+    k1, k2, k3, k4 = st.columns(4, gap="medium")
+    _render_stage4_kpi_card(
+        k1,
+        "Native Held-Out Loss / PPL",
+        [
+            (v, version_colors[v], f"{models_data[v]['native_test']['test_loss']:.4f} ({models_data[v]['native_test']['perplexity']:.2f})")
+            for v in versions
+        ],
+    )
+    _render_stage4_kpi_card(
+        k2,
+        f"Common 0..64 Acc ({common_meta.get('common_leak_free_count', 0):,})",
+        [
+            (v, version_colors[v], f"{models_data[v]['common_eval']['final_step_accuracy']*100:.2f}% (L {models_data[v]['common_eval']['final_step_loss']:.3f})")
+            for v in versions
+        ],
+    )
+    _render_stage4_kpi_card(
+        k3,
+        "Parameters & Size (.keras)",
+        [
+            (v, version_colors[v], f"{models_data[v]['metadata']['total_parameters']:,} ({models_data[v]['metadata']['model_file_size_mb']:.3f} MB)")
+            for v in versions
+        ],
+    )
+    _render_stage4_kpi_card(
+        k4,
+        "Warmed CPU Speed / Step",
+        [
+            (v, version_colors[v], f"{models_data[v]['latency']['generation_chars_per_sec']:.1f} c/s ({models_data[v]['latency']['single_step_mean_ms']:.2f} ms)")
+            for v in versions
+        ],
+    )
+
+    w1, w2 = st.columns(2, gap="large")
+    l1_nat, g1_nat = models_data["LSTM 1.0"]["native_test"], models_data["GRU 1.0"]["native_test"]
+    l2_nat, g2_nat = models_data["LSTM 2.0"]["native_test"], models_data["GRU 2.0"]["native_test"]
+    with w1:
+        st.markdown(
+            '<div class="scope-callout">'
+            "<strong>Version 1.0 — Shakespeare Baseline (110,717 seqs · 65 chars)</strong><br>"
+            f"<code>GRU 1.0</code> achieved lower held-out test loss (<code>{g1_nat['test_loss']:.4f}</code> vs "
+            f"<code>{l1_nat['test_loss']:.4f}</code>) and lower perplexity (<code>{g1_nat['perplexity']:.4f}</code> vs "
+            f"<code>{l1_nat['perplexity']:.4f}</code>) with <code>21.92%</code> fewer parameters, while "
+            f"<code>LSTM 1.0</code> led CPU generation speed (<code>{models_data['LSTM 1.0']['latency']['generation_chars_per_sec']:.1f}</code> vs "
+            f"<code>{models_data['GRU 1.0']['latency']['generation_chars_per_sec']:.1f} chars/s</code>). Train time: <code>Unavailable</code>."
+            "</div>",
+            unsafe_allow_html=True,
+        )
+    with w2:
+        st.markdown(
+            '<div class="scope-callout">'
+            "<strong>Version 2.0 — Enhanced Multi-Domain (200,285 seqs · 96 chars)</strong><br>"
+            f"With 160-character cross-domain context, <code>LSTM 2.0</code> outperformed <code>GRU 2.0</code> on "
+            f"held-out test loss (<code>{l2_nat['test_loss']:.4f}</code> vs <code>{g2_nat['test_loss']:.4f}</code>), "
+            f"accuracy (<code>{l2_nat['test_accuracy']*100:.2f}%</code> vs <code>{g2_nat['test_accuracy']*100:.2f}%</code>), "
+            f"and generation speed (<code>{models_data['LSTM 2.0']['latency']['generation_chars_per_sec']:.1f}</code> vs "
+            f"<code>{models_data['GRU 2.0']['latency']['generation_chars_per_sec']:.1f} chars/s</code>)."
+            "</div>",
+            unsafe_allow_html=True,
+        )
 
     rows: list[dict[str, Any]] = []
     for ver in versions:
@@ -1538,7 +1680,7 @@ def _render_stage4_evaluation_section(stage4_bundle: dict[str, Any]) -> None:
                 color=alt.Color("Model:N", scale=version_scale, legend=None),
                 tooltip=["Model", "Native Test Loss", "Native PPL", "Native Acc"],
             )
-            .properties(height=280, title="Native Held-Out Loss (Separate Datasets)")
+            .properties(height=275, title="Native Held-Out Loss (Separate Datasets)")
         )
         st.altair_chart(loss_chart, width="stretch")
         st.caption("Within 1.0: GRU (1.7826) < LSTM (1.8347). Within 2.0: LSTM (1.5583) < GRU (1.5798).")
@@ -1553,7 +1695,7 @@ def _render_stage4_evaluation_section(stage4_bundle: dict[str, Any]) -> None:
                 color=alt.Color("Model:N", scale=version_scale, legend=None),
                 tooltip=["Model", "Common 100-Pos Loss", "Common Final Acc", "Common Final PPL"],
             )
-            .properties(height=280, title=f"Common Leak-Free 0..64 Loss ({common_meta.get('common_leak_free_count', 0):,} Seqs)")
+            .properties(height=275, title=f"Common Leak-Free 0..64 Loss ({common_meta.get('common_leak_free_count', 0):,} Seqs)")
         )
         st.altair_chart(com_chart, width="stretch")
         st.caption("Identical shared-vocab targets (1.0 uses 100-char suffix; 2.0 uses full 160-char context).")
@@ -1569,10 +1711,10 @@ def _render_stage4_evaluation_section(stage4_bundle: dict[str, Any]) -> None:
                 color=alt.Color("Model:N", scale=version_scale, legend=None),
                 tooltip=["Model", "Parameters", "Size (MB)"],
             )
-            .properties(height=260, title="Checkpoint Footprint & Trainable Parameters")
+            .properties(height=255, title="Checkpoint Footprint & Trainable Parameters")
         )
         st.altair_chart(size_chart, width="stretch")
-        st.caption("GRU architectures save ~21% weights/disk footprint within each generation.")
+        st.caption("GRU reduces weight count & file size within both 1.0 (21.9%) and 2.0 (20.8%) generations.")
 
     with c4:
         speed_chart = _style_altair_chart(
@@ -1584,24 +1726,110 @@ def _render_stage4_evaluation_section(stage4_bundle: dict[str, Any]) -> None:
                 color=alt.Color("Model:N", scale=version_scale, legend=None),
                 tooltip=["Model", "Gen Speed (chars/s)", "Step Latency (ms)"],
             )
-            .properties(height=260, title="Warmed @tf.function Autoregressive Speed (CPU)")
+            .properties(height=255, title="Warmed @tf.function Autoregressive Speed (CPU)")
         )
         st.altair_chart(speed_chart, width="stretch")
-        st.caption("1.0 processes 100 timesteps/char; 2.0 processes 160 timesteps/char (+60% sequence depth).")
+        st.caption("Version 1.0 runs 100 timesteps/char; Version 2.0 runs 160 timesteps/char (+60% depth).")
 
-    with st.expander("Stage 4 Methodology, Within-Generation Analysis & Limitations", expanded=False):
+    sweep = gen_quality.get("temperature_sweep_shared_prompts", {})
+    raw_v2 = gen_quality.get("v2_unpenalized_ablation_t0_8", {})
+    if sweep:
+        st.markdown('<h2 class="section-heading">Generation Diversity Across All Four Versions</h2>', unsafe_allow_html=True)
+        div_rows: list[dict[str, Any]] = []
+        for temp_key, per_ver in sweep.items():
+            for ver in versions:
+                if ver in per_ver:
+                    r = per_ver[ver]
+                    div_rows.append(
+                        {
+                            "Temperature": f"T={temp_key}",
+                            "Model": ver,
+                            "Word Diversity (TTR)": round(r["type_token_ratio"], 4),
+                            "3-Gram Rep Rate": round(r["repetition_rate_3gram"], 4),
+                            "Unique Chars": round(r["unique_chars"], 1),
+                        }
+                    )
+        div_df = pd.DataFrame(div_rows)
+        d1, d2 = st.columns(2, gap="large")
+        with d1:
+            ttr_chart = _style_altair_chart(
+                alt.Chart(div_df)
+                .mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3)
+                .encode(
+                    x=alt.X("Temperature:N", title="Sampling Temperature"),
+                    y=alt.Y("Word Diversity (TTR):Q", scale=alt.Scale(domain=[0, 1.05])),
+                    color=alt.Color("Model:N", scale=version_scale, title=""),
+                    xOffset=alt.XOffset("Model:N", sort=versions),
+                    tooltip=["Temperature", "Model", "Word Diversity (TTR)", "Unique Chars"],
+                )
+                .properties(height=270, title="Shared-Prompt Word Diversity (Higher = Diverse)")
+            )
+            st.altair_chart(ttr_chart, width="stretch")
+        with d2:
+            rep_chart = _style_altair_chart(
+                alt.Chart(div_df)
+                .mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3)
+                .encode(
+                    x=alt.X("Temperature:N", title="Sampling Temperature"),
+                    y=alt.Y("3-Gram Rep Rate:Q", title="Repeated 3-Gram Fraction (Lower = Less Loop)"),
+                    color=alt.Color("Model:N", scale=version_scale, title=""),
+                    xOffset=alt.XOffset("Model:N", sort=versions),
+                    tooltip=["Temperature", "Model", "3-Gram Rep Rate"],
+                )
+                .properties(height=270, title="Character 3-Gram Repetition Rate vs Temperature")
+            )
+            st.altair_chart(rep_chart, width="stretch")
+
+        if raw_v2:
+            st.caption(
+                f"Note: Version 2.0 defaults apply Top-K=12 and Repetition Penalty=1.15. "
+                f"With unpenalized decoding (Top-K=0, Penalty=1.00) at T=0.8: "
+                f"LSTM 2.0 TTR={raw_v2['LSTM 2.0']['type_token_ratio']:.4f} "
+                f"(rep {raw_v2['LSTM 2.0']['repetition_rate_3gram']:.4f}), "
+                f"GRU 2.0 TTR={raw_v2['GRU 2.0']['type_token_ratio']:.4f} "
+                f"(rep {raw_v2['GRU 2.0']['repetition_rate_3gram']:.4f})."
+            )
+
+    prompt_cases = gen_quality.get("prompt_cases", [])
+    if prompt_cases:
+        with st.expander("Inspect Stage 4 Prompt Output Samples (Shakespeare, Modern & Skipped Cases)", expanded=False):
+            case_idx = st.selectbox(
+                "Evaluation Prompt Case",
+                options=list(range(len(prompt_cases))),
+                format_func=lambda i: f"{prompt_cases[i]['prompt_id']} — {prompt_cases[i]['category']}",
+                key="stage4_sample_case_select",
+            )
+            chosen_case = prompt_cases[case_idx]
+            st.code(chosen_case["prompt"], language=None, wrap_lines=True)
+            if chosen_case.get("skipped_models"):
+                sk_text = "; ".join(sk["reason"] for sk in chosen_case["skipped_models"])
+                st.warning(f"Strict non-substitution skip: {sk_text}")
+            avail_vers = [v for v in versions if v in chosen_case.get("outputs", {})]
+            for r_start in range(0, len(avail_vers), 2):
+                pair = avail_vers[r_start : r_start + 2]
+                cols = st.columns(len(pair), gap="medium")
+                for col, v_lbl in zip(cols, pair):
+                    item = chosen_case["outputs"][v_lbl]
+                    met = item["metrics"]
+                    with col:
+                        st.markdown(f"**{v_lbl}** · `{item['chars_per_second']:.1f} c/s` · TTR `{met['type_token_ratio']:.3f}` · Rep `{met['repetition_rate_3gram']:.3f}`")
+                        st.code(item["full_text"], language=None, wrap_lines=True)
+
+    st.markdown('<h2 class="section-heading">Evaluation Methodology & Limitations</h2>', unsafe_allow_html=True)
+    m_left, m_right = st.columns(2, gap="large")
+    with m_left:
         st.markdown(
-            "- **Within Version 1.0 (Shakespeare, 65-char):** `GRU 1.0` achieved lower test loss (`1.7826` vs `1.8347`) "
-            "and lower perplexity (`5.9450` vs `6.2635`) with `21.92%` fewer parameters (`115,777` vs `148,289`). "
-            "`LSTM 1.0` generated faster on CPU (`265.6` vs `222.6 chars/s`).\n"
-            "- **Within Version 2.0 (Multi-Domain, 96-char):** `LSTM 2.0` outperformed `GRU 2.0` on held-out test loss "
-            "(`1.5583` vs `1.5798`), accuracy (`55.82%` vs `55.34%`), perplexity (`4.7507` vs `4.8541`), and generation speed "
-            "(`181.9` vs `160.7 chars/s`).\n"
-            f"- **Leakage Control:** `{common_meta.get('v1_overlap_excluded_count', 0):,}` rows overlapping Version 1.0 `train`/`val` "
-            "were excluded from compatible `0..64` Version 2.0 test sequences without modifying any character tokens.\n"
-            "- **Limitations:** Small `128`-unit character RNNs cannot perform long-horizon reasoning or factual lookup; "
-            "Version 1.0 training wall-clock time is `Unavailable` in source logs; Type-Token Ratio rewards novelty even on "
-            "misspelled tokens, so automated diversity scores do not measure semantic quality."
+            "**Controlled Evaluation Design**\n"
+            "- **Strict Vocab & Context Isolation:** Never mixes `65`-char and `96`-char tokenizers or coerces unknown chars.\n"
+            f"- **Zero Leakage Filtering:** Excluded `{common_meta.get('v1_overlap_excluded_count', 0):,}` rows matching Version 1.0 train/val, leaving `{common_meta.get('common_leak_free_count', 0):,}` unseen shared-vocab sequences.\n"
+            "- **Consistent Seed & Warmup:** Latency & `chars/s` reflect warmed CPU execution across multiple runs."
+        )
+    with m_right:
+        st.markdown(
+            "**Known Limitations**\n"
+            "- **Compact RNN Capacity:** `115k–156k`-parameter single-layer RNNs are not ChatGPT-equivalent reasoning systems.\n"
+            "- **Automated Metrics ≠ Semantics:** Perplexity and TTR reward character confidence/novelty even on invented words.\n"
+            "- **Dataset Asymmetry:** Version 1.0 is out-of-domain on modern English inside the common `0..64` split; 1.0 train duration is `Unavailable`."
         )
 
     stage4_graphs = stage4_bundle.get("graphs", [])
@@ -1609,23 +1837,35 @@ def _render_stage4_evaluation_section(stage4_bundle: dict[str, Any]) -> None:
         st.markdown('<h2 class="section-heading">Stage 4 Evaluation Visuals</h2>', unsafe_allow_html=True)
         _render_png_grid(stage4_graphs)
 
-    st.download_button(
-        label="Download Stage 4 Results CSV",
-        icon=":material/download:",
-        data=stage4_bundle["results_df"].to_csv(index=False),
-        file_name="stage4_model_evaluation_results.csv",
-        mime="text/csv",
-        key="stage4_dl_csv",
-        on_click="ignore",
-    )
+    report_texts = cached_load_stage4_report_texts()
+    with st.container(horizontal=True, horizontal_alignment="left", gap="small", key="stage4_dl_actions"):
+        st.download_button(
+            label="Download Stage 4 Results CSV",
+            icon=":material/download:",
+            data=stage4_bundle["results_df"].to_csv(index=False),
+            file_name="stage4_model_evaluation_results.csv",
+            mime="text/csv",
+            key="stage4_dl_csv",
+            on_click="ignore",
+        )
+        if "report_md" in report_texts:
+            st.download_button(
+                label="Download Stage 4 Report (.md)",
+                icon=":material/description:",
+                data=report_texts["report_md"],
+                file_name="stage4_model_evaluation_report.md",
+                mime="text/markdown",
+                key="stage4_dl_report",
+                on_click="ignore",
+            )
 
 
 def _render_evaluation_page() -> None:
-    """Render Page 3: clean ML analytics workspace with Stage 4 4-model & Baseline 1.0 views."""
+    """Render Page 3: defaults to Stage 4 4-Model Benchmark with Baseline 1.0 switch."""
     st.markdown('<h1 class="page-heading">Evaluation & Analytics</h1>', unsafe_allow_html=True)
     st.markdown(
         '<p class="page-subtitle">'
-        "Explore model performance, convergence, predictive quality, and Stage 4 four-model benchmarks."
+        "Compare all four trained model versions (LSTM/GRU 1.0 & 2.0) or inspect the Version 1.0 baseline study."
         "</p>",
         unsafe_allow_html=True,
     )
@@ -1640,10 +1880,10 @@ def _render_evaluation_page() -> None:
 
     eval_scope = st.radio(
         "Evaluation Scope",
-        options=["Baseline 1.0 Study (11 Graphs)", "All 4 Versions — Stage 4 Evaluation"],
+        options=["All 4 Versions — Stage 4 Evaluation", "Baseline 1.0 Study (11 Graphs)"],
         horizontal=True,
         key="eval_scope_selector",
-        help="Switch between the original Version 1.0 LSTM vs GRU study and the Stage 4 evaluation covering all 4 model versions.",
+        help="Switch between the Stage 4 four-model benchmark and the Version 1.0 Shakespeare study.",
     )
 
     if eval_scope == "All 4 Versions — Stage 4 Evaluation":
@@ -1746,98 +1986,254 @@ def _render_evaluation_page() -> None:
 # PAGE 4: ABOUT PROJECT
 # ==========================================
 
+def _default_team_df() -> pd.DataFrame:
+    """Return committed baseline team roles with explicit editable placeholders for Stage 1-5 notes."""
+    return pd.DataFrame(
+        [
+            {
+                "Member": "Keerthan",
+                "Primary Branch": "feature/streamlit-ui",
+                "Baseline Role (Committed README)": "Team Lead / Streamlit UI & @tf.function Integration",
+                "Stages 1-5 Notes (Editable)": "[Editable placeholder: Add Stages 1-5 updates]",
+            },
+            {
+                "Member": "Deepraj",
+                "Primary Branch": "feature/model-engine",
+                "Baseline Role (Committed README)": "Model Engine (LSTM & GRU training / generation)",
+                "Stages 1-5 Notes (Editable)": "[Editable placeholder: Add Stages 1-5 updates]",
+            },
+            {
+                "Member": "Aditi",
+                "Primary Branch": "feature/data-pipeline",
+                "Baseline Role (Committed README)": "Data Pipeline (preprocessing & sequence building)",
+                "Stages 1-5 Notes (Editable)": "[Editable placeholder: Add Stages 1-5 updates]",
+            },
+            {
+                "Member": "Deepthi",
+                "Primary Branch": "feature/evaluation",
+                "Baseline Role (Committed README)": "Model Evaluation (metrics, diversity & graphs)",
+                "Stages 1-5 Notes (Editable)": "[Editable placeholder: Add Stages 1-5 updates]",
+            },
+            {
+                "Member": "Bharath",
+                "Primary Branch": "feature/docs-qa",
+                "Baseline Role (Committed README)": "Documentation & QA",
+                "Stages 1-5 Notes (Editable)": "[Editable placeholder: Add Stages 1-5 updates]",
+            },
+        ]
+    )
+
+
+def _reset_team_placeholders() -> None:
+    """Restore editable About page team & institution placeholders to defaults."""
+    st.session_state["about_team_rows"] = _default_team_df()
+    st.session_state.pop("about_team_editor", None)
+    st.session_state["about_institution_note"] = (
+        "[Editable placeholder: Add Institution / College name, SIC Cohort / Batch ID, and Mentor name]"
+    )
+
+
 def _render_about_page() -> None:
-    """Render Page 4: concise documentation view constrained to ~760px width."""
+    """Render Page 4: complete Samsung Innovation Campus capstone dossier & references."""
+    if "about_team_rows" not in st.session_state:
+        st.session_state["about_team_rows"] = _default_team_df()
+    if "about_institution_note" not in st.session_state:
+        st.session_state["about_institution_note"] = (
+            "[Editable placeholder: Add Institution / College name, SIC Cohort / Batch ID, and Mentor name]"
+        )
+
+    dataset_catalog = cached_load_project_dataset_catalog()
+    v1_ds = dataset_catalog["v1"]
+    v2_manifest = dataset_catalog["v2_manifest"]
+
+    try:
+        stage4_bundle = cached_load_stage4_evaluation_bundle()
+    except Exception:
+        stage4_bundle = None
+
     with st.container():
         st.markdown('<div class="narrow-column">', unsafe_allow_html=True)
-        st.markdown('<h1 class="page-heading">About SIC Neural Text Studio</h1>', unsafe_allow_html=True)
+        st.markdown('<h1 class="page-heading">About SIC — Neural Text Studio</h1>', unsafe_allow_html=True)
         st.markdown(
             '<p class="page-subtitle">'
-            "Samsung Innovation Campus (SIC) Team D project comparing LSTM and GRU neural "
-            "networks for character-level Shakespeare text generation."
+            "<strong>Character-Level Neural Text Generation using LSTM and GRU</strong> — "
+            "Samsung Innovation Campus (SIC) Team D Capstone Project comparing recurrent architectures "
+            "across Shakespearean (Version 1.0) and multi-domain English/dialogue (Version 2.0) corpora."
             "</p>",
             unsafe_allow_html=True,
         )
 
         labels = [
             "Samsung Innovation Campus",
-            "Character-Level NLP",
-            "LSTM & GRU",
-            "Python",
-            "TensorFlow",
-            "Streamlit",
+            "Team D",
+            "Character-Level RNNs",
+            "Python 3.13",
+            "TensorFlow / Keras",
+            "NumPy & Pandas",
+            "Streamlit & Altair",
+            "Matplotlib",
+            "Hugging Face Datasets",
         ]
         st.markdown(
             "".join(f'<span class="tech-pill">{lbl}</span>' for lbl in labels),
             unsafe_allow_html=True,
         )
 
-        st.markdown('<h2 class="section-heading">Project Pipeline</h2>', unsafe_allow_html=True)
+        st.markdown('<h2 class="section-heading">Project Overview & Training Pipeline</h2>', unsafe_allow_html=True)
+        st.markdown(
+            "This project models text at the **individual character level** using autoregressive next-character "
+            "prediction (`SparseCategoricalCrossentropy(from_logits=True)`). Every input sequence predicts shifted "
+            "next-character targets across two preserved model generations:\n"
+            "- **Version 1.0 (`LSTM 1.0` & `GRU 1.0`):** Trained on the `65`-character Shakespeare corpus (`100`-char context).\n"
+            "- **Version 2.0 (`LSTM 2.0` & `GRU 2.0`):** Built via embedding/output expansion (`96` ASCII chars, preserving IDs `0..64` verbatim) "
+            "and verbatim recurrent-weight transfer, then continued-trained on Colab Tesla T4 GPU across Shakespeare, modern English, "
+            "and `USER:`/`ASSISTANT:` dialogues (`160`-char context).\n"
+            "- **Important Scope Distinction:** These lightweight `115k–156k`-parameter recurrent networks demonstrate character-level style "
+            "and sequence modeling locally on CPU/GPU; they do **not** use Transformers or external APIs and are **not** ChatGPT-equivalent systems."
+        )
+
         p_cols = st.columns(5, gap="small")
         for col, step_name in zip(
             p_cols,
-            ["Dataset", "Preprocessing", "Sequence Windowing", "Model Training", "Text Generation"],
+            [
+                "1. Corpus & Cleaning",
+                "2. Vocab & Sequences",
+                "3. 1.0 & 2.0 Training",
+                "4. Stage 4 Fair Eval",
+                "5. Neural Text Studio",
+            ],
         ):
             with col:
                 st.markdown(f'<div class="pipeline-step">{step_name}</div>', unsafe_allow_html=True)
 
-        st.markdown('<h2 class="section-heading">Dataset and Preprocessing</h2>', unsafe_allow_html=True)
-        ds_df = pd.DataFrame(
-            [
-                {"Property": "Dataset", "Specification": "sarnab/Shakespeare_Corpus (shakespeare.csv)"},
-                {"Property": "Records & cleaned length", "Specification": "7,222 records · 1,108,170 cleaned characters"},
-                {"Property": "Vocabulary size", "Specification": "65 unique characters (sorted Unicode order)"},
-                {"Property": "Sequence length & stride", "Specification": "100 characters · stride 1 · dtype int32"},
-                {"Property": "Dataset split (contiguous)", "Specification": "80% train (886,436) · 10% val (110,717) · 10% test (110,717)"},
-                {"Property": "Character encoding", "Specification": "Integer index lookup (char_to_id.json / id_to_char.json)"},
-            ]
+        st.markdown('<h2 class="section-heading">Model Versions & Architecture Comparison</h2>', unsafe_allow_html=True)
+        model_rows: list[dict[str, str]] = []
+        for ver_label in ALL_MODEL_VERSIONS:
+            spec = MODEL_VERSION_SPECS[ver_label]
+            nat_summary = "Unavailable"
+            if stage4_bundle is not None and ver_label in stage4_bundle["summary"]["models"]:
+                nat = stage4_bundle["summary"]["models"][ver_label]["native_test"]
+                nat_summary = f"Loss {nat['test_loss']:.4f} · Acc {nat['test_accuracy']*100:.2f}% · PPL {nat['perplexity']:.2f}"
+            model_rows.append(
+                {
+                    "Version": spec.version_label,
+                    "Checkpoint": spec.checkpoint_name,
+                    "Vocab": f"{spec.vocab_size} chars",
+                    "Context": f"{spec.sequence_length} chars",
+                    "Recurrent Layer": f"{spec.architecture}(128, return_sequences=True)",
+                    "Parameters": f"{spec.parameter_count:,}",
+                    "Native Held-Out Benchmark": nat_summary,
+                }
+            )
+        st.dataframe(pd.DataFrame(model_rows), hide_index=True, width="stretch")
+
+        c_v1, c_v2 = st.columns(2, gap="large")
+        with c_v1:
+            st.markdown(
+                "**Version 1.0 Architecture (Original)**\n"
+                "- `Input((100,), int32)` -> `Embedding(65, 128)`\n"
+                "- `LSTM(128)` (`148,289` params · `1.726 MB`) vs `GRU(128)` (`115,777` params · `1.354 MB`)\n"
+                "- `Dense(65)` logits · local training, early stopping"
+            )
+        with c_v2:
+            st.markdown(
+                "**Version 2.0 Architecture (Enhanced Continued Training)**\n"
+                "- `Input((160,), int32)` -> `Embedding(96, 128)` (`0..64` warm-started)\n"
+                "- `LSTM(128)` (`156,256` params · `1.818 MB`) vs `GRU(128)` (`123,744` params · `1.445 MB`)\n"
+                "- `Dense(96)` logits · Colab Tesla T4 GPU (`Adam(3e-4)`), Top-K & repetition controls"
+            )
+
+        st.markdown('<h2 class="section-heading">Dataset Sources & Licenses</h2>', unsafe_allow_html=True)
+        ds_rows: list[dict[str, str]] = [
+            {
+                "Dataset Source": v1_ds["dataset_id"],
+                "Used In": "Version 1.0 & 2.0",
+                "Category": "Literary / Creative",
+                "License": v1_ds["license"],
+                "Details": (
+                    f"{v1_ds['records']:,} records · {v1_ds['cleaned_chars']:,} chars · "
+                    f"1.0 split 80/10/10 ({v1_ds['splits']['train']:,} train / {v1_ds['splits']['test']:,} test)"
+                ),
+            }
+        ]
+        for key in ("wikitext2", "tinystories", "oasst1"):
+            src = v2_manifest.get("sources", {}).get(key)
+            if src:
+                ds_rows.append(
+                    {
+                        "Dataset Source": f"{src['hf_id']} ({src.get('config', 'default')})",
+                        "Used In": "Version 2.0 Only",
+                        "Category": src.get("category", ""),
+                        "License": src.get("license", "Verify upstream"),
+                        "Details": (
+                            f"{src.get('records_total', 0):,} sampled blocks · "
+                            f"{src.get('chars_total', 0):,} chars"
+                        ),
+                    }
+                )
+        st.dataframe(pd.DataFrame(ds_rows), hide_index=True, width="stretch")
+        if v2_manifest.get("splits"):
+            sp = v2_manifest["splits"]
+            st.caption(
+                f"Version 2.0 Combined Splits (`seq_len={v2_manifest.get('sequence_length', 160)}`): "
+                f"{sp['train']['num_sequences']:,} train (`stride={sp['train']['stride']}`), "
+                f"{sp['val']['num_sequences']:,} val, {sp['test']['num_sequences']:,} test sequences."
+            )
+
+        st.markdown('<h2 class="section-heading">Team Contributions (Samsung Innovation Campus · Team D)</h2>', unsafe_allow_html=True)
+        st.caption(
+            "Baseline Version 1.0 roles reflect committed project records (`README.md` / `docs/meeting_notes.md`). "
+            "Cells marked with `[Editable placeholder: ...]` can be updated directly below for presentation without "
+            "fabricating unrecorded individual contributions or institutional metadata."
         )
-        st.dataframe(ds_df, hide_index=True, width="stretch")
+        edited_inst = st.text_input(
+            "Institution / Cohort / Mentor Context (Editable)",
+            key="about_institution_note",
+        )
+        _ = edited_inst
+        edited_team = st.data_editor(
+            st.session_state["about_team_rows"],
+            key="about_team_editor",
+            hide_index=True,
+            width="stretch",
+            disabled=["Member", "Primary Branch", "Baseline Role (Committed README)"],
+        )
+        st.session_state["about_team_rows"] = edited_team
+        st.button(
+            "Reset Team Placeholders",
+            icon=":material/restart_alt:",
+            key="about_reset_placeholders_btn",
+            on_click=_reset_team_placeholders,
+        )
 
-        st.markdown('<h2 class="section-heading">Model Architecture</h2>', unsafe_allow_html=True)
-        c_lstm, c_gru = st.columns(2, gap="large")
-        with c_lstm:
-            _render_model_badge("LSTM", show_params=True)
+        st.markdown('<h2 class="section-heading">Model Limitations & Scope</h2>', unsafe_allow_html=True)
+        lim1, lim2 = st.columns(2, gap="large")
+        with lim1:
             st.markdown(
-                "- **Input:** `(None, 100)` `int32`\n"
-                "- **Embedding:** `65 -> 128` (`8,320` params)\n"
-                "- **Recurrent layer:** `LSTM(128, return_sequences=True)` (`131,584` params)\n"
-                "- **Output layer:** `Dense(65, linear)` logits (`8,385` params)\n"
-                "- **Checkpoint:** `LSTM_best.keras` (`1.726 MB`, best Epoch 2 of 5)"
+                "**Architectural & Conversational Limits**\n"
+                "- **Small Context Horizon:** Limited strictly to `100` (`1.0`) or `160` (`2.0`) recent characters.\n"
+                "- **Non-ChatGPT Capability:** Models learn character probabilities and formatting, not factual reasoning or verified Q&A.\n"
+                "- **Strict No-Mutation Vocab:** Unsupported chars (`\"`, digits `0,1,2,4-9` in `1.0`; non-ASCII Unicode in `2.0`) are rejected cleanly."
             )
-        with c_gru:
-            _render_model_badge("GRU", show_params=True)
+        with lim2:
             st.markdown(
-                "- **Input:** `(None, 100)` `int32`\n"
-                "- **Embedding:** `65 -> 128` (`8,320` params)\n"
-                "- **Recurrent layer:** `GRU(128, return_sequences=True)` (`99,072` params)\n"
-                "- **Output layer:** `Dense(65, linear)` logits (`8,385` params)\n"
-                "- **Checkpoint:** `GRU_best.keras` (`1.354 MB`, best Epoch 1 of 4)"
+                "**Evaluation & Telemetry Caveats**\n"
+                "- **Version 1.0 Train Time:** Marked `Unavailable` because training duration was not logged in `1.0` histories.\n"
+                "- **Native vs Common Benchmarks:** Native `1.0` (`110,717` seqs) and `2.0` (`200,285` seqs) test sets are non-comparable; common evaluation (`88,263` unseen `0..64` seqs) places `1.0` out-of-domain on modern prose.\n"
+                "- **Automated Text Metrics:** Higher TTR can reflect noisy invented words at high temperatures."
             )
 
-        st.markdown('<h2 class="section-heading">Methodology and Limitations</h2>', unsafe_allow_html=True)
-        m1, m2 = st.columns(2, gap="large")
-        with m1:
-            st.markdown(
-                "**Strengths**\n"
-                "- Character-level text generation\n"
-                "- LSTM and GRU comparison\n"
-                "- Temperature-based sampling\n"
-                "- Reproducible generation\n"
-                "- Optimized `@tf.function` stateless inference"
-            )
-        with m2:
-            st.markdown(
-                "**Known Tradeoffs**\n"
-                "- Strict 65-character vocabulary (digits other than `'3'` and unsupported symbols are rejected)\n"
-                "- Prompts under 100 chars are left-padded with spaces\n"
-                "- Early overfitting observed after Epoch 1–2 on validation loss\n"
-                "- Wall-clock training time was not logged during training"
-            )
+        st.markdown('<h2 class="section-heading">GitHub Repository & Reproducibility</h2>', unsafe_allow_html=True)
+        st.markdown(
+            f"- **GitHub Repository:** [{PROJECT_GITHUB_URL}]({PROJECT_GITHUB_URL})\n"
+            "- **Run Streamlit App Locally:** `streamlit run app/app.py`\n"
+            "- **Reproduce Stage 4 Evaluation:** `python -m src.stage4_evaluation`\n"
+            "- **Run Automated Test Suite:** `python -m unittest discover -s tests -v`"
+        )
 
         st.divider()
         st.caption(
-            "Built with Python, TensorFlow/Keras, NumPy, Pandas, Altair, and Streamlit · "
+            "Built with Python, TensorFlow/Keras, NumPy, Pandas, Altair, Matplotlib, and Streamlit · "
             "Samsung Innovation Campus (Team D)"
         )
         st.markdown("</div>", unsafe_allow_html=True)

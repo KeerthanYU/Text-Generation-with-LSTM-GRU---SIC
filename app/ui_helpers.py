@@ -99,6 +99,8 @@ STAGE4_RESULTS_CSV_PATH = RESULTS_STAGE4_DIR / "model_evaluation_results.csv"
 STAGE4_SUMMARY_JSON_PATH = RESULTS_STAGE4_DIR / "stage4_evaluation_summary.json"
 STAGE4_REPORT_MD_PATH = RESULTS_STAGE4_DIR / "model_evaluation_report.md"
 STAGE4_EXAMPLES_MD_PATH = RESULTS_STAGE4_DIR / "generation_quality_examples.md"
+ENHANCED_MANIFEST_PATH = ENHANCED_CHAR_TO_ID_PATH.parent / "dataset_manifest.json"
+PROJECT_GITHUB_URL = "https://github.com/KeerthanYU/Text-Generation-with-LSTM-GRU---SIC"
 
 STAGE4_GRAPH_SPECS: list[dict[str, str]] = [
     {
@@ -1005,6 +1007,43 @@ def load_stage4_evaluation_bundle(results_dir: Path = RESULTS_STAGE4_DIR) -> dic
     }
 
 
+def load_stage4_report_texts(results_dir: Path = RESULTS_STAGE4_DIR) -> dict[str, str]:
+    """Load committed Stage 4 Markdown report and examples text when available."""
+    base_dir = Path(results_dir)
+    texts: dict[str, str] = {}
+    for key, filename in (
+        ("report_md", "model_evaluation_report.md"),
+        ("examples_md", "generation_quality_examples.md"),
+    ):
+        path = base_dir / filename
+        if path.is_file():
+            texts[key] = path.read_text(encoding="utf-8")
+    return texts
+
+
+def load_project_dataset_catalog(manifest_path: Path = ENHANCED_MANIFEST_PATH) -> dict[str, Any]:
+    """Return verified dataset metadata and licenses for Version 1.0 and Version 2.0."""
+    v1_summary: dict[str, Any] = {
+        "dataset_id": "sarnab/Shakespeare_Corpus",
+        "records": 7222,
+        "cleaned_chars": 1108170,
+        "vocab_size": VOCAB_SIZE,
+        "sequence_length": SEQUENCE_LENGTH,
+        "stride": 1,
+        "splits": {"train": 886436, "val": 110717, "test": 110717},
+        "license": "MIT",
+    }
+    manifest: dict[str, Any] = {}
+    path = Path(manifest_path)
+    if path.is_file():
+        manifest = _load_json_file(path)
+
+    return {
+        "v1": v1_summary,
+        "v2_manifest": manifest,
+    }
+
+
 # ==========================================
 # DOWNLOAD EXPORT FORMATTERS
 # ==========================================
@@ -1530,6 +1569,18 @@ def cached_load_evaluation_bundle() -> dict[str, Any]:
 def cached_load_stage4_evaluation_bundle() -> dict[str, Any]:
     """Streamlit-cached loader for Stage 4 four-model evaluation deliverables."""
     return load_stage4_evaluation_bundle()
+
+
+@st.cache_data(show_spinner=False)
+def cached_load_stage4_report_texts() -> dict[str, str]:
+    """Streamlit-cached loader for committed Stage 4 Markdown report files."""
+    return load_stage4_report_texts()
+
+
+@st.cache_data(show_spinner=False)
+def cached_load_project_dataset_catalog() -> dict[str, Any]:
+    """Streamlit-cached loader for verified Version 1.0 and 2.0 dataset manifests."""
+    return load_project_dataset_catalog()
 
 
 def check_constants_alignment() -> bool:
