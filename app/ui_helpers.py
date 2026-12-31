@@ -94,6 +94,35 @@ MODEL_PATHS: dict[str, Path] = {
     "GRU": MODELS_DIR / "GRU_best.keras",
 }
 
+RESULTS_STAGE4_DIR = PROJECT_ROOT / "results_stage4"
+STAGE4_RESULTS_CSV_PATH = RESULTS_STAGE4_DIR / "model_evaluation_results.csv"
+STAGE4_SUMMARY_JSON_PATH = RESULTS_STAGE4_DIR / "stage4_evaluation_summary.json"
+STAGE4_REPORT_MD_PATH = RESULTS_STAGE4_DIR / "model_evaluation_report.md"
+STAGE4_EXAMPLES_MD_PATH = RESULTS_STAGE4_DIR / "generation_quality_examples.md"
+
+STAGE4_GRAPH_SPECS: list[dict[str, str]] = [
+    {
+        "filename": "model_comparison_metrics.png",
+        "title": "Stage 4 Four-Model Summary (Native & Common Leak-Free)",
+        "caption": "Separates native held-out benchmarks (110,717 Shakespeare vs 200,285 Multi-Domain) from the leak-free 88,263 shared-vocabulary subset.",
+    },
+    {
+        "filename": "efficiency_and_speed_comparison.png",
+        "title": "Parameters, Model Size & CPU Generation Speed",
+        "caption": "Trainable parameters, saved .keras file footprint, and warmed @tf.function generation throughput (chars/s).",
+    },
+    {
+        "filename": "generation_diversity_and_quality.png",
+        "title": "Shared-Prompt Generation Diversity & Repetition",
+        "caption": "Word Type-Token Ratio (TTR) and 3-gram repetition rate across temperatures 0.5, 0.8, and 1.2.",
+    },
+    {
+        "filename": "training_convergence_all_versions.png",
+        "title": "Training & Validation Loss Curves (1.0 & 2.0)",
+        "caption": "Side-by-side training progression across local 1.0 runs and Colab T4 2.0 continued training.",
+    },
+]
+
 HISTORY_PATHS: dict[str, Path] = {
     "LSTM": MODELS_DIR / "LSTM_history.json",
     "GRU": MODELS_DIR / "GRU_history.json",
@@ -948,6 +977,34 @@ def load_evaluation_bundle() -> dict[str, Any]:
     }
 
 
+def get_stage4_result_graphs(results_dir: Path = RESULTS_STAGE4_DIR) -> list[dict[str, Any]]:
+    """Return metadata and paths for all committed Stage 4 comparison PNG graphs."""
+    base_dir = Path(results_dir)
+    graphs: list[dict[str, Any]] = []
+    for spec in STAGE4_GRAPH_SPECS:
+        graph_path = base_dir / spec["filename"]
+        if graph_path.is_file():
+            graphs.append({**spec, "path": graph_path})
+    return graphs
+
+
+def load_stage4_evaluation_bundle(results_dir: Path = RESULTS_STAGE4_DIR) -> dict[str, Any]:
+    """Load Stage 4 four-model CSV, structured JSON summary, and PNG visual artifacts."""
+    base_dir = Path(results_dir)
+    csv_path = base_dir / "model_evaluation_results.csv"
+    summary_path = base_dir / "stage4_evaluation_summary.json"
+    if not csv_path.is_file():
+        raise FileNotFoundError(f"Stage 4 comparison CSV not found: {csv_path}")
+    if not summary_path.is_file():
+        raise FileNotFoundError(f"Stage 4 evaluation summary JSON not found: {summary_path}")
+
+    return {
+        "results_df": pd.read_csv(csv_path),
+        "summary": _load_json_file(summary_path),
+        "graphs": get_stage4_result_graphs(base_dir),
+    }
+
+
 # ==========================================
 # DOWNLOAD EXPORT FORMATTERS
 # ==========================================
@@ -1467,6 +1524,12 @@ def generate_for_model_version(
 def cached_load_evaluation_bundle() -> dict[str, Any]:
     """Streamlit-cached loader for all evaluation metrics, histories, and graphs."""
     return load_evaluation_bundle()
+
+
+@st.cache_data(show_spinner=False)
+def cached_load_stage4_evaluation_bundle() -> dict[str, Any]:
+    """Streamlit-cached loader for Stage 4 four-model evaluation deliverables."""
+    return load_stage4_evaluation_bundle()
 
 
 def check_constants_alignment() -> bool:

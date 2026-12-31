@@ -45,6 +45,7 @@ try:
         GenerationResult,
         cached_load_enhanced_vocabularies,
         cached_load_evaluation_bundle,
+        cached_load_stage4_evaluation_bundle,
         cached_load_vocabularies,
         format_multi_comparison_download_txt,
         get_enhanced_preset_prompts,
@@ -85,6 +86,7 @@ except ModuleNotFoundError:
         GenerationResult,
         cached_load_enhanced_vocabularies,
         cached_load_evaluation_bundle,
+        cached_load_stage4_evaluation_bundle,
         cached_load_vocabularies,
         format_multi_comparison_download_txt,
         get_enhanced_preset_prompts,
@@ -1458,15 +1460,230 @@ def _render_tab_diagnostics_and_all(
     _render_png_grid(graphs)
 
 
+def _render_stage4_evaluation_section(stage4_bundle: dict[str, Any]) -> None:
+    """Render the comprehensive Stage 4 four-model benchmark dashboard."""
+    summary = stage4_bundle["summary"]
+    models_data = summary["models"]
+    common_meta = summary.get("common_eval_metadata", {})
+    versions = ["LSTM 1.0", "GRU 1.0", "LSTM 2.0", "GRU 2.0"]
+    version_scale = alt.Scale(
+        domain=versions,
+        range=[LSTM_COLOR, GRU_COLOR, "#4285F4", "#26A69A"],
+    )
+
+    st.info(
+        "**Fair Evaluation Notice:** Version 1.0 (`65`-char Shakespeare, `seq_len=100`) and Version 2.0 "
+        "(`96`-char multi-domain, `seq_len=160`) use distinct vocabularies, context windows, and test sets. "
+        "Native held-out benchmarks compare **LSTM vs GRU within each generation**; the **controlled leak-free "
+        f"common benchmark (`{common_meta.get('common_leak_free_count', 0):,}` sequences)** evaluates strictly "
+        "shared `0..64` inputs unseen by all four models with zero character substitution."
+    )
+
+    rows: list[dict[str, Any]] = []
+    for ver in versions:
+        m = models_data[ver]
+        meta = m["metadata"]
+        nat = m["native_test"]
+        com = m["common_eval"]
+        lat = m["latency"]
+        tr = meta["training_summary"]
+        rows.append(
+            {
+                "Model": ver,
+                "Vocab": f"{meta['vocab_size']} chars",
+                "Ctx": meta["sequence_length"],
+                "Parameters": f"{meta['total_parameters']:,}",
+                "Parameters Raw": int(meta["total_parameters"]),
+                "Size (MB)": round(meta["model_file_size_mb"], 3),
+                "Best Val Loss": round(tr["best_val_loss"], 4),
+                "Train Time": meta["training_time_display"],
+                "Native Test Loss": round(nat["test_loss"], 4),
+                "Native Acc": round(nat["test_accuracy"], 4),
+                "Native PPL": round(nat["perplexity"], 4),
+                "Common 100-Pos Loss": round(com["aligned_100_loss"], 4),
+                "Common Final Acc": round(com["final_step_accuracy"], 4),
+                "Common Final PPL": round(com["final_step_perplexity"], 4),
+                "Step Latency (ms)": round(lat["single_step_mean_ms"], 2),
+                "Gen Speed (chars/s)": round(lat["generation_chars_per_sec"], 1),
+            }
+        )
+    df = pd.DataFrame(rows)
+
+    st.markdown('<h2 class="section-heading">Four-Model Performance Comparison</h2>', unsafe_allow_html=True)
+    display_cols = [
+        "Model",
+        "Vocab",
+        "Ctx",
+        "Parameters",
+        "Size (MB)",
+        "Train Time",
+        "Native Test Loss",
+        "Native Acc",
+        "Native PPL",
+        "Common 100-Pos Loss",
+        "Common Final Acc",
+        "Step Latency (ms)",
+        "Gen Speed (chars/s)",
+    ]
+    st.dataframe(df[display_cols], hide_index=True, width="stretch")
+
+    c1, c2 = st.columns(2, gap="large")
+    with c1:
+        loss_chart = _style_altair_chart(
+            alt.Chart(df)
+            .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
+            .encode(
+                x=alt.X("Model:N", sort=versions, title="Model Version"),
+                y=alt.Y("Native Test Loss:Q", title="Native Held-Out Loss (nats)"),
+                color=alt.Color("Model:N", scale=version_scale, legend=None),
+                tooltip=["Model", "Native Test Loss", "Native PPL", "Native Acc"],
+            )
+            .properties(height=280, title="Native Held-Out Loss (Separate Datasets)")
+        )
+        st.altair_chart(loss_chart, width="stretch")
+        st.caption("Within 1.0: GRU (1.7826) < LSTM (1.8347). Within 2.0: LSTM (1.5583) < GRU (1.5798).")
+
+    with c2:
+        com_chart = _style_altair_chart(
+            alt.Chart(df)
+            .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
+            .encode(
+                x=alt.X("Model:N", sort=versions, title="Model Version"),
+                y=alt.Y("Common 100-Pos Loss:Q", title="Common Leak-Free Loss (nats)"),
+                color=alt.Color("Model:N", scale=version_scale, legend=None),
+                tooltip=["Model", "Common 100-Pos Loss", "Common Final Acc", "Common Final PPL"],
+            )
+            .properties(height=280, title=f"Common Leak-Free 0..64 Loss ({common_meta.get('common_leak_free_count', 0):,} Seqs)")
+        )
+        st.altair_chart(com_chart, width="stretch")
+        st.caption("Identical shared-vocab targets (1.0 uses 100-char suffix; 2.0 uses full 160-char context).")
+
+    c3, c4 = st.columns(2, gap="large")
+    with c3:
+        size_chart = _style_altair_chart(
+            alt.Chart(df)
+            .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
+            .encode(
+                x=alt.X("Model:N", sort=versions, title="Model Version"),
+                y=alt.Y("Size (MB):Q", title="Checkpoint File Size (MB)"),
+                color=alt.Color("Model:N", scale=version_scale, legend=None),
+                tooltip=["Model", "Parameters", "Size (MB)"],
+            )
+            .properties(height=260, title="Checkpoint Footprint & Trainable Parameters")
+        )
+        st.altair_chart(size_chart, width="stretch")
+        st.caption("GRU architectures save ~21% weights/disk footprint within each generation.")
+
+    with c4:
+        speed_chart = _style_altair_chart(
+            alt.Chart(df)
+            .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
+            .encode(
+                x=alt.X("Model:N", sort=versions, title="Model Version"),
+                y=alt.Y("Gen Speed (chars/s):Q", title="Characters / Second (CPU, Higher Faster)"),
+                color=alt.Color("Model:N", scale=version_scale, legend=None),
+                tooltip=["Model", "Gen Speed (chars/s)", "Step Latency (ms)"],
+            )
+            .properties(height=260, title="Warmed @tf.function Autoregressive Speed (CPU)")
+        )
+        st.altair_chart(speed_chart, width="stretch")
+        st.caption("1.0 processes 100 timesteps/char; 2.0 processes 160 timesteps/char (+60% sequence depth).")
+
+    with st.expander("Stage 4 Methodology, Within-Generation Analysis & Limitations", expanded=False):
+        st.markdown(
+            "- **Within Version 1.0 (Shakespeare, 65-char):** `GRU 1.0` achieved lower test loss (`1.7826` vs `1.8347`) "
+            "and lower perplexity (`5.9450` vs `6.2635`) with `21.92%` fewer parameters (`115,777` vs `148,289`). "
+            "`LSTM 1.0` generated faster on CPU (`265.6` vs `222.6 chars/s`).\n"
+            "- **Within Version 2.0 (Multi-Domain, 96-char):** `LSTM 2.0` outperformed `GRU 2.0` on held-out test loss "
+            "(`1.5583` vs `1.5798`), accuracy (`55.82%` vs `55.34%`), perplexity (`4.7507` vs `4.8541`), and generation speed "
+            "(`181.9` vs `160.7 chars/s`).\n"
+            f"- **Leakage Control:** `{common_meta.get('v1_overlap_excluded_count', 0):,}` rows overlapping Version 1.0 `train`/`val` "
+            "were excluded from compatible `0..64` Version 2.0 test sequences without modifying any character tokens.\n"
+            "- **Limitations:** Small `128`-unit character RNNs cannot perform long-horizon reasoning or factual lookup; "
+            "Version 1.0 training wall-clock time is `Unavailable` in source logs; Type-Token Ratio rewards novelty even on "
+            "misspelled tokens, so automated diversity scores do not measure semantic quality."
+        )
+
+    stage4_graphs = stage4_bundle.get("graphs", [])
+    if stage4_graphs:
+        st.markdown('<h2 class="section-heading">Stage 4 Evaluation Visuals</h2>', unsafe_allow_html=True)
+        _render_png_grid(stage4_graphs)
+
+    st.download_button(
+        label="Download Stage 4 Results CSV",
+        icon=":material/download:",
+        data=stage4_bundle["results_df"].to_csv(index=False),
+        file_name="stage4_model_evaluation_results.csv",
+        mime="text/csv",
+        key="stage4_dl_csv",
+        on_click="ignore",
+    )
+
+
 def _render_evaluation_page() -> None:
-    """Render Page 3: clean ML analytics workspace preserving all 11 visualizations."""
+    """Render Page 3: clean ML analytics workspace with Stage 4 4-model & Baseline 1.0 views."""
     st.markdown('<h1 class="page-heading">Evaluation & Analytics</h1>', unsafe_allow_html=True)
     st.markdown(
         '<p class="page-subtitle">'
-        "Explore model performance, convergence, predictive quality, and generation diversity."
+        "Explore model performance, convergence, predictive quality, and Stage 4 four-model benchmarks."
         "</p>",
         unsafe_allow_html=True,
     )
+
+    stage4_bundle: dict[str, Any] | None = None
+    try:
+        stage4_bundle = cached_load_stage4_evaluation_bundle()
+    except FileNotFoundError:
+        stage4_bundle = None
+    except Exception:
+        stage4_bundle = None
+
+    eval_scope = st.radio(
+        "Evaluation Scope",
+        options=["Baseline 1.0 Study (11 Graphs)", "All 4 Versions — Stage 4 Evaluation"],
+        horizontal=True,
+        key="eval_scope_selector",
+        help="Switch between the original Version 1.0 LSTM vs GRU study and the Stage 4 evaluation covering all 4 model versions.",
+    )
+
+    if eval_scope == "All 4 Versions — Stage 4 Evaluation":
+        if stage4_bundle is None:
+            st.error("Stage 4 evaluation deliverables were not found in results_stage4/. Run `python -m src.stage4_evaluation` first.")
+            return
+        _render_stage4_evaluation_section(stage4_bundle)
+        return
+
+    if stage4_bundle is not None:
+        with st.expander("Stage 4 Four-Model Quick Snapshot (LSTM 1.0, GRU 1.0, LSTM 2.0, GRU 2.0)", expanded=False):
+            s4_df = stage4_bundle["results_df"][
+                [
+                    "model_version",
+                    "vocab_size",
+                    "sequence_length",
+                    "total_parameters",
+                    "model_file_size_mb",
+                    "native_test_loss",
+                    "native_test_accuracy",
+                    "native_perplexity",
+                    "common_aligned100_loss",
+                    "generation_chars_per_sec",
+                ]
+            ].rename(
+                columns={
+                    "model_version": "Model",
+                    "vocab_size": "Vocab",
+                    "sequence_length": "Ctx",
+                    "total_parameters": "Params",
+                    "model_file_size_mb": "Size (MB)",
+                    "native_test_loss": "Native Loss",
+                    "native_test_accuracy": "Native Acc",
+                    "native_perplexity": "Native PPL",
+                    "common_aligned100_loss": "Common Loss",
+                    "generation_chars_per_sec": "Speed (chars/s)",
+                }
+            )
+            st.dataframe(s4_df, hide_index=True, width="stretch")
+            st.caption("Select 'All 4 Versions — Stage 4 Evaluation' above for charts, common leak-free metrics, methodology, and speed benchmarks.")
 
     try:
         bundle = cached_load_evaluation_bundle()

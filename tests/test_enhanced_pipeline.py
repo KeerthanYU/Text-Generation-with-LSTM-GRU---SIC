@@ -636,5 +636,94 @@ class TestModelVersioningIsolation(unittest.TestCase):
         self.assertIsNotNone(res_empty.summary_error_message)
 
 
+class TestStage4EvaluationSuite(unittest.TestCase):
+    """Verify Stage 4 four-model deliverables, vocabulary isolation, and finite evaluation."""
+
+    def test_stage4_deliverables_and_finite_metrics(self) -> None:
+        import math
+        import pandas as pd
+
+        stage4_dir = PROJECT_ROOT / "results_stage4"
+        required_files = [
+            stage4_dir / "model_evaluation_results.csv",
+            stage4_dir / "stage4_evaluation_summary.json",
+            stage4_dir / "model_evaluation_report.md",
+            stage4_dir / "generation_quality_examples.md",
+            stage4_dir / "model_comparison_metrics.png",
+            stage4_dir / "efficiency_and_speed_comparison.png",
+            stage4_dir / "generation_diversity_and_quality.png",
+            stage4_dir / "training_convergence_all_versions.png",
+        ]
+        for path in required_files:
+            self.assertTrue(path.is_file(), f"Missing Stage 4 deliverable: {path}")
+            self.assertGreater(path.stat().st_size, 0, f"Empty Stage 4 file: {path}")
+
+        df = pd.read_csv(stage4_dir / "model_evaluation_results.csv")
+        self.assertEqual(
+            list(df["model_version"]),
+            ["LSTM 1.0", "GRU 1.0", "LSTM 2.0", "GRU 2.0"],
+        )
+        self.assertEqual(list(df["vocab_size"]), [65, 65, 96, 96])
+        self.assertEqual(list(df["sequence_length"]), [100, 100, 160, 160])
+        self.assertEqual(list(df["total_parameters"]), [148289, 115777, 156256, 123744])
+
+        for numeric_col in (
+            "native_test_loss",
+            "native_test_accuracy",
+            "native_perplexity",
+            "common_aligned100_loss",
+            "common_aligned100_accuracy",
+            "common_final_step_loss",
+            "common_final_step_accuracy",
+            "generation_chars_per_sec",
+        ):
+            vals = df[numeric_col].astype(float).tolist()
+            self.assertTrue(all(math.isfinite(v) and v > 0 for v in vals), numeric_col)
+
+        for _, row in df.iterrows():
+            self.assertAlmostEqual(
+                float(row["native_perplexity"]),
+                math.exp(float(row["native_test_loss"])),
+                delta=0.01,
+            )
+
+        with open(stage4_dir / "stage4_evaluation_summary.json", "r", encoding="utf-8") as fh:
+            summary = json.load(fh)
+        common_meta = summary["common_eval_metadata"]
+        self.assertTrue(common_meta["shared_vocab_verified"])
+        self.assertGreater(common_meta["v1_overlap_excluded_count"], 0)
+        self.assertGreater(common_meta["common_leak_free_count"], 50000)
+
+    def test_stage4_independent_loaders_and_micro_common_eval(self) -> None:
+        from app import ui_helpers as h
+        from src import stage4_evaluation as s4
+
+        bundle = h.load_stage4_evaluation_bundle()
+        self.assertEqual(len(bundle["results_df"]), 4)
+        self.assertEqual(len(bundle["graphs"]), 4)
+
+        loaded_models = {}
+        for cfg in s4.MODEL_EVAL_CONFIGS:
+            model, c2i, i2c, meta = s4.verify_and_load_version_assets(cfg)
+            self.assertEqual(len(c2i), cfg.vocab_size)
+            self.assertEqual(len(i2c), cfg.vocab_size)
+            self.assertEqual(tuple(model.input_shape), (None, cfg.sequence_length))
+            self.assertEqual(tuple(model.output_shape), (None, cfg.sequence_length, cfg.vocab_size))
+            self.assertEqual(meta["trainable_parameters"], meta["total_parameters"])
+            loaded_models[cfg.version_label] = model
+
+        # Run live Stage 4 common evaluator on 8 valid shared-vocabulary (0..64) sequences
+        x2_te = np.load(PROJECT_ROOT / "data" / "processed_enhanced" / "X_test.npy", mmap_mode="r")
+        y2_te = np.load(PROJECT_ROOT / "data" / "processed_enhanced" / "y_test.npy", mmap_mode="r")
+        compat = np.nonzero((x2_te.max(axis=1) <= 64) & (y2_te.max(axis=1) <= 64))[0][:8]
+        micro_res = s4.evaluate_on_common_shared_vocab_subset(loaded_models, compat, batch_size=4)
+        self.assertEqual(set(micro_res.keys()), {"LSTM 1.0", "GRU 1.0", "LSTM 2.0", "GRU 2.0"})
+        for ver, metrics in micro_res.items():
+            self.assertEqual(metrics["num_common_sequences"], len(compat))
+            self.assertTrue(np.isfinite(metrics["aligned_100_loss"]), ver)
+            self.assertTrue(0.0 <= metrics["aligned_100_accuracy"] <= 1.0, ver)
+            self.assertTrue(np.isfinite(metrics["final_step_loss"]), ver)
+
+
 if __name__ == "__main__":
     unittest.main()

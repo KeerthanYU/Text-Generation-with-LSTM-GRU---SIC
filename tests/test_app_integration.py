@@ -516,6 +516,31 @@ class TestStreamlitAppEndToEnd(unittest.TestCase):
         self.assertTrue(at.button(key="generate_button").disabled)
         self.assertTrue(any("Unsupported character" in err.value for err in at.error))
 
+    def test_stage4_evaluation_dashboard_ui(self) -> None:
+        app_path = str(PROJECT_ROOT / "app" / "app.py")
+        at = AppTest.from_file(app_path, default_timeout=60)
+        at.run()
+        self.assertFalse(at.exception)
+
+        # Navigate to Evaluation & Analytics and verify Stage 4 scope toggle works cleanly
+        at.button(key="nav_btn_2").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["nav_page"], "Evaluation & Analytics")
+        self.assertEqual(
+            list(at.radio(key="eval_scope_selector").options),
+            ["Baseline 1.0 Study (11 Graphs)", "All 4 Versions — Stage 4 Evaluation"],
+        )
+
+        # Switch to Stage 4 Four-Model Evaluation view
+        at.radio(key="eval_scope_selector").set_value("All 4 Versions — Stage 4 Evaluation").run()
+        self.assertFalse(at.exception)
+        self.assertTrue(any("Fair Evaluation Notice" in info.value for info in at.info))
+        self.assertEqual(len(at.get("arrow_vega_lite_chart")), 4)
+        total_imgs = sum(len(blk.proto.imgs) for blk in at.get("imgs"))
+        self.assertEqual(total_imgs, 4)
+        self.assertTrue(any("stage 4" in b.label.lower() for b in at.get("download_button")))
+        self.assertTrue(any("Four-Model Performance Comparison" in md.value for md in at.markdown))
+
 
 if __name__ == "__main__":
     unittest.main()
