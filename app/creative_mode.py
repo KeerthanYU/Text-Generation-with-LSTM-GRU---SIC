@@ -1,4 +1,4 @@
-"""Natural text generation workspace supporting Original (65) and Enhanced (96) models."""
+"""Natural text generation workspace supporting Version 1.0 and Version 2.0 models."""
 
 from __future__ import annotations
 
@@ -17,12 +17,13 @@ if str(PROJECT_ROOT) not in sys.path:
 
 try:
     from app.ui_helpers import (  # noqa: E402
+        ALL_MODEL_VERSIONS,
         DEFAULT_GEN_LENGTH,
         DEFAULT_RANDOM_SEED,
         DEFAULT_REPETITION_PENALTY,
         DEFAULT_TEMPERATURE,
         DEFAULT_TOP_K,
-        ENHANCED_SEQUENCE_LENGTH,
+        ENHANCED_PRESET_PROMPTS,
         MAX_GEN_LENGTH,
         MAX_RANDOM_SEED,
         MAX_REPETITION_PENALTY,
@@ -32,33 +33,30 @@ try:
         MIN_REPETITION_PENALTY,
         MIN_TEMPERATURE,
         MIN_TOP_K,
-        SEQUENCE_LENGTH,
+        MODEL_VERSION_SPECS,
+        NEW_GEN_SELECTOR_OPTIONS,
         STEP_GEN_LENGTH,
         STEP_TEMPERATURE,
-        VARIANT_ENHANCED,
-        VARIANT_ORIGINAL,
         GenerationResult,
-        cached_load_enhanced_model,
         cached_load_enhanced_vocabularies,
-        cached_load_model,
-        format_comparison_download_txt,
         format_generation_download_txt,
-        generate_text_enhanced_for_ui,
-        generate_text_with_fallback,
+        format_multi_comparison_download_txt,
+        generate_for_model_version,
         get_enhanced_preset_prompts,
-        validate_enhanced_prompt,
-        validate_prompt,
+        get_model_version_spec,
+        validate_prompt_for_versions,
     )
 except ModuleNotFoundError:
     if str(APP_DIR) not in sys.path:
         sys.path.insert(0, str(APP_DIR))
     from ui_helpers import (  # type: ignore[no-redef] # noqa: E402
+        ALL_MODEL_VERSIONS,
         DEFAULT_GEN_LENGTH,
         DEFAULT_RANDOM_SEED,
         DEFAULT_REPETITION_PENALTY,
         DEFAULT_TEMPERATURE,
         DEFAULT_TOP_K,
-        ENHANCED_SEQUENCE_LENGTH,
+        ENHANCED_PRESET_PROMPTS,
         MAX_GEN_LENGTH,
         MAX_RANDOM_SEED,
         MAX_REPETITION_PENALTY,
@@ -68,36 +66,26 @@ except ModuleNotFoundError:
         MIN_REPETITION_PENALTY,
         MIN_TEMPERATURE,
         MIN_TOP_K,
-        SEQUENCE_LENGTH,
+        MODEL_VERSION_SPECS,
+        NEW_GEN_SELECTOR_OPTIONS,
         STEP_GEN_LENGTH,
         STEP_TEMPERATURE,
-        VARIANT_ENHANCED,
-        VARIANT_ORIGINAL,
         GenerationResult,
-        cached_load_enhanced_model,
         cached_load_enhanced_vocabularies,
-        cached_load_model,
-        format_comparison_download_txt,
         format_generation_download_txt,
-        generate_text_enhanced_for_ui,
-        generate_text_with_fallback,
+        format_multi_comparison_download_txt,
+        generate_for_model_version,
         get_enhanced_preset_prompts,
-        validate_enhanced_prompt,
-        validate_prompt,
+        get_model_version_spec,
+        validate_prompt_for_versions,
     )
 
 
-BASELINE_PARAM_COUNTS: dict[str, int] = {"LSTM": 148289, "GRU": 115777}
-ENHANCED_PARAM_COUNTS: dict[str, int] = {"LSTM": 156256, "GRU": 123744}
-
-
-def run_generation_for_variant(
+def run_generation_for_versions(
     *,
-    variant: str,
-    mode: str,
+    mode_label: str,
+    version_labels: list[str],
     prompt_text: str,
-    orig_char_to_id: dict[str, int],
-    orig_id_to_char: dict[int, str],
     num_chars: int,
     temperature: float,
     top_k: int = DEFAULT_TOP_K,
@@ -106,68 +94,50 @@ def run_generation_for_variant(
     random_seed: int | None,
     use_seed: bool,
 ) -> dict[str, Any]:
-    """Execute single-model or Compare Both generation for Original or Enhanced checkpoints."""
-    is_enhanced = variant == VARIANT_ENHANCED
-    selected_models = ["LSTM", "GRU"] if mode == "Compare Both" else [mode]
+    """Run generation independently for each requested version using its own isolated vocab/model."""
     outputs: dict[str, GenerationResult] = {}
+    has_v2 = any(get_model_version_spec(v).generation == "2.0" for v in version_labels)
 
-    if is_enhanced:
-        enh_c2i, enh_i2c = cached_load_enhanced_vocabularies()
-        for model_name in selected_models:
-            with st.spinner(f"Generating {num_chars} chars with Enhanced {model_name}..."):
-                model = cached_load_enhanced_model(model_name)
-                st.session_state["loaded_models"].add(f"{model_name} (Enh)")
-                outputs[model_name] = generate_text_enhanced_for_ui(
-                    model=model,
-                    model_name=model_name,
-                    seed_text=prompt_text,
-                    char_to_id=enh_c2i,
-                    id_to_char=enh_i2c,
-                    num_chars=num_chars,
-                    temperature=temperature,
-                    top_k=top_k,
-                    repetition_penalty=repetition_penalty,
-                    stop_on_sentence_end=stop_on_sentence_end,
-                    random_seed=random_seed,
-                    use_seed=use_seed,
-                )
-    else:
-        for model_name in selected_models:
-            with st.spinner(f"Generating {num_chars} characters with {model_name}..."):
-                model = cached_load_model(model_name)
-                st.session_state["loaded_models"].add(model_name)
-                outputs[model_name] = generate_text_with_fallback(
-                    model=model,
-                    model_name=model_name,
-                    seed_text=prompt_text,
-                    char_to_id=orig_char_to_id,
-                    id_to_char=orig_id_to_char,
-                    num_chars=num_chars,
-                    temperature=temperature,
-                    random_seed=random_seed,
-                    use_seed=use_seed,
-                )
+    for ver in version_labels:
+        spec = get_model_version_spec(ver)
+        with st.spinner(f"Generating {num_chars} chars with {spec.version_label}..."):
+            outputs[spec.version_label] = generate_for_model_version(
+                spec.version_label,
+                prompt_text=prompt_text,
+                num_chars=num_chars,
+                temperature=temperature,
+                top_k=top_k if spec.generation == "2.0" else 0,
+                repetition_penalty=repetition_penalty if spec.generation == "2.0" else 1.0,
+                stop_on_sentence_end=stop_on_sentence_end if spec.generation == "2.0" else False,
+                random_seed=random_seed,
+                use_seed=use_seed,
+                use_streamlit_cache=True,
+            )
+            st.session_state["loaded_models"].add(spec.version_label)
 
     return {
-        "variant": variant,
-        "mode": mode,
+        "mode": mode_label,
+        "versions": [get_model_version_spec(v).version_label for v in version_labels],
         "prompt": prompt_text.replace("\r\n", "\n"),
         "num_chars": int(num_chars),
         "temperature": float(temperature),
-        "top_k": int(top_k) if is_enhanced else 0,
-        "repetition_penalty": float(repetition_penalty) if is_enhanced else 1.0,
+        "top_k": int(top_k) if has_v2 else 0,
+        "repetition_penalty": float(repetition_penalty) if has_v2 else 1.0,
         "random_seed": int(random_seed) if (use_seed and random_seed is not None) else None,
         "outputs": outputs,
     }
 
 
-def _render_badge(model_name: str, model_variant: str = "Original", show_params: bool = False) -> None:
-    cls = "model-badge-lstm" if model_name == "LSTM" else "model-badge-gru"
-    tag = f"{model_name} Enhanced" if model_variant == "Enhanced" else model_name
-    counts = ENHANCED_PARAM_COUNTS if model_variant == "Enhanced" else BASELINE_PARAM_COUNTS
-    params = f" · {counts[model_name]:,} params" if show_params else ""
+def _render_badge(result: GenerationResult, show_params: bool = False) -> None:
+    cls = "model-badge-lstm" if result.model_name == "LSTM" else "model-badge-gru"
+    version_tag = result.model_version or result.model_name
+    spec = MODEL_VERSION_SPECS.get(version_tag)
+    if show_params and spec is not None:
+        tag_text = f"{version_tag} · {spec.parameter_count:,} params"
+    else:
+        tag_text = version_tag
     st.markdown(
-        f'<span class="model-badge {cls}">{html.escape(tag)}{params}</span>',
+        f'<span class="model-badge {cls}">{html.escape(tag_text)}</span>',
         unsafe_allow_html=True,
     )
 
@@ -177,8 +147,8 @@ def render_generated_output_card(
     key_prefix: str,
     show_params: bool = False,
 ) -> None:
-    """Render borderless generated text with model metadata, Copy popover, and Download."""
-    _render_badge(result.model_name, model_variant=result.model_variant, show_params=show_params)
+    """Render borderless generated prose on white canvas with version badge & Copy/Download."""
+    _render_badge(result, show_params=show_params)
 
     safe_seed = html.escape(result.prompt)
     safe_cont = html.escape(result.continuation)
@@ -189,15 +159,19 @@ def render_generated_output_card(
         unsafe_allow_html=True,
     )
 
+    version_tag = result.model_version or result.model_name
+    spec = MODEL_VERSION_SPECS.get(version_tag)
     seed_part = f"Seed {result.random_seed}" if result.random_seed is not None else "Random seed"
     meta_parts = [
         f"{result.num_chars_generated} characters",
         f"{result.elapsed_seconds:.2f}s",
         f"Temp {result.temperature:.2f}",
     ]
-    if result.model_variant == "Enhanced":
+    if spec is not None and spec.generation == "2.0":
         topk_txt = f"Top-K {result.top_k}" if result.top_k > 0 else "Top-K Off"
-        meta_parts.extend([topk_txt, f"Rep {result.repetition_penalty:.2f}", "160 ctx"])
+        meta_parts.extend([topk_txt, f"Rep {result.repetition_penalty:.2f}", f"{spec.sequence_length} ctx"])
+    elif spec is not None:
+        meta_parts.append(f"{spec.sequence_length} ctx")
     meta_parts.append(seed_part)
 
     st.markdown(
@@ -205,95 +179,121 @@ def render_generated_output_card(
         unsafe_allow_html=True,
     )
 
+    slug = (result.model_version or result.model_name).lower().replace(" ", "_").replace(".", "_")
     with st.container(
         horizontal=True,
         horizontal_alignment="left",
         vertical_alignment="center",
         gap="small",
-        key=f"output_actions_{key_prefix}_{result.model_name.lower()}",
+        key=f"output_actions_{key_prefix}_{slug}",
     ):
         with st.popover("Copy", icon=":material/content_copy:", width="content"):
             st.caption("Click the copy icon in the top-right corner of the text block below.")
             st.code(result.full_text, language=None, wrap_lines=True)
-        suffix = "enhanced" if result.model_variant == "Enhanced" else "generated"
         st.download_button(
             label="Download",
             icon=":material/download:",
             data=format_generation_download_txt(result),
-            file_name=f"{result.model_name.lower()}_{suffix}_text.txt",
+            file_name=f"{slug}_generated_text.txt",
             mime="text/plain",
-            key=f"{key_prefix}_dl_{result.model_name.lower()}",
+            key=f"{key_prefix}_dl_{slug}",
             on_click="ignore",
             width="content",
         )
 
 
+def render_generation_grid(
+    ordered_results: list[GenerationResult],
+    key_prefix: str,
+    show_params: bool = False,
+) -> None:
+    """Render 1, 2, 3, or 4 versioned model outputs cleanly in responsive pairs."""
+    for row_start in range(0, len(ordered_results), 2):
+        row_items = ordered_results[row_start : row_start + 2]
+        if len(row_items) == 1:
+            render_generated_output_card(
+                row_items[0],
+                key_prefix=f"{key_prefix}_{row_start}",
+                show_params=show_params,
+            )
+            continue
+        col_left, col_right = st.columns(2, gap="large")
+        with col_left:
+            render_generated_output_card(
+                row_items[0],
+                key_prefix=f"{key_prefix}_{row_start}_a",
+                show_params=show_params,
+            )
+        with col_right:
+            st.markdown('<div class="compare-col-divider">', unsafe_allow_html=True)
+            render_generated_output_card(
+                row_items[1],
+                key_prefix=f"{key_prefix}_{row_start}_b",
+                show_params=show_params,
+            )
+            st.markdown("</div>", unsafe_allow_html=True)
+
+
 def render_generation_turn(turn_idx: int, turn: dict[str, Any], is_restored: bool = False) -> None:
-    """Render user prompt bubble and assistant generation output(s) for a conversation turn."""
+    """Render a user prompt bubble and its corresponding versioned response(s)."""
     safe_prompt = html.escape(turn["prompt"])
     seed_lbl = f"Seed {turn['random_seed']}" if turn["random_seed"] is not None else "Random"
     restored_tag = " · Restored" if is_restored else ""
-    variant_lbl = "Enhanced (96)" if turn.get("variant") == VARIANT_ENHANCED else "Original (65)"
+    versions = list(turn.get("versions") or turn["outputs"].keys())
+    has_v2 = any("2.0" in v for v in versions)
     extra_meta = (
         f" · Top-K {turn.get('top_k', 12)} · Rep {turn.get('repetition_penalty', 1.15):.2f}"
-        if turn.get("variant") == VARIANT_ENHANCED
+        if has_v2
         else ""
     )
+    ver_summary = " vs ".join(versions) if len(versions) > 1 else versions[0]
 
     st.markdown(
         f'<div class="user-prompt-row">'
         f'<div class="user-prompt-bubble">{safe_prompt}'
-        f'<div class="user-prompt-meta">{turn["mode"]} · {variant_lbl} · '
+        f'<div class="user-prompt-meta">{html.escape(ver_summary)} · '
         f'{turn["num_chars"]} chars · Temp {turn["temperature"]:.2f}{extra_meta} · '
         f'{seed_lbl}{restored_tag}</div>'
         f"</div></div>",
         unsafe_allow_html=True,
     )
 
-    outputs: dict[str, GenerationResult] = turn["outputs"]
-    if turn["mode"] == "Compare Both" and "LSTM" in outputs and "GRU" in outputs:
-        col_l, col_g = st.columns(2, gap="large")
-        with col_l:
-            render_generated_output_card(outputs["LSTM"], key_prefix=f"turn_{turn_idx}_l")
-        with col_g:
-            st.markdown('<div class="compare-col-divider">', unsafe_allow_html=True)
-            render_generated_output_card(outputs["GRU"], key_prefix=f"turn_{turn_idx}_g")
-            st.markdown("</div>", unsafe_allow_html=True)
-
+    ordered_results = [turn["outputs"][v] for v in versions if v in turn["outputs"]]
+    if len(ordered_results) > 1:
+        render_generation_grid(ordered_results, key_prefix=f"turn_{turn_idx}", show_params=False)
         st.markdown(
             '<div class="inline-meta" style="margin-top:0.35rem;">'
-            "Identical prompts and sampling seeds control RNG repeatability per model; "
-            "LSTM and GRU produce distinct text due to different learned logit distributions."
+            "Each model version runs strictly with its own vocabulary (1.0: 65 chars / 100 ctx; "
+            "2.0: 96 chars / 160 ctx) and learned logit distribution."
             "</div>",
             unsafe_allow_html=True,
         )
         st.download_button(
             label="Download Combined Comparison (.txt)",
             icon=":material/download:",
-            data=format_comparison_download_txt(outputs["LSTM"], outputs["GRU"]),
-            file_name=f"lstm_vs_gru_turn_{turn_idx + 1}.txt",
+            data=format_multi_comparison_download_txt(ordered_results),
+            file_name=f"model_comparison_turn_{turn_idx + 1}.txt",
             mime="text/plain",
             key=f"turn_{turn_idx}_dl_combined",
             on_click="ignore",
         )
-    else:
-        for model_key, res in outputs.items():
-            render_generated_output_card(res, key_prefix=f"turn_{turn_idx}_{model_key.lower()}")
+    elif len(ordered_results) == 1:
+        render_generated_output_card(ordered_results[0], key_prefix=f"turn_{turn_idx}_single")
 
     st.divider()
 
 
 def _render_welcome_screen(
     *,
-    variant: str,
+    is_v2_only: bool,
     orig_presets: dict[str, str],
     on_pick_preset: Callable[[str, str], None],
 ) -> None:
-    """Render centered Gemini-style welcome heading and starter prompt suggestions."""
-    if variant == VARIANT_ENHANCED:
+    """Render centered Gemini-style welcome header and generation-appropriate chips."""
+    if is_v2_only:
         subtitle = (
             "Explore modern English, storytelling, and Shakespeare generation with our "
-            "continued-trained 96-char, 160-context LSTM and GRU networks."
+            "Version 2.0 (96-char, 160-context) LSTM 2.0 and GRU 2.0 models."
         )
         try:
             enh_c2i, _ = cached_load_enhanced_vocabularies()
@@ -303,8 +303,8 @@ def _render_welcome_screen(
         key_prefix = "welcome_enh_preset_"
     else:
         subtitle = (
-            "Explore next-character predictions with LSTM and GRU networks trained on the "
-            "Shakespeare corpus."
+            "Explore next-character predictions across Original Version 1.0 (Shakespeare) "
+            "and Enhanced Version 2.0 (Modern English & Chat) LSTM / GRU models."
         )
         active_presets = orig_presets
         key_prefix = "welcome_preset_"
@@ -332,49 +332,53 @@ def _render_welcome_screen(
 
 def render_new_generation_workspace(
     *,
-    orig_char_to_id: dict[str, int],
-    orig_id_to_char: dict[int, str],
     orig_presets: dict[str, str],
     on_pick_preset: Callable[[str, str], None],
     on_randomize_seed: Callable[[str, str], None],
 ) -> None:
-    """Render the complete Natural Text Generation workspace (Original & Enhanced)."""
+    """Render the New Generation page with explicit 1.0, 2.0, and Compare Models selection."""
     conversation_slot = st.container(key="conversation_thread")
 
-    variant = str(st.session_state.get("gen_variant_select", VARIANT_ORIGINAL))
-    is_enhanced = variant == VARIANT_ENHANCED
-
-    active_c2i = orig_char_to_id
-    active_seq_len = SEQUENCE_LENGTH
-    if is_enhanced:
-        try:
-            active_c2i, _ = cached_load_enhanced_vocabularies()
-            active_seq_len = ENHANCED_SEQUENCE_LENGTH
-        except FileNotFoundError as file_err:
-            st.error(f"Enhanced vocabulary file missing: {file_err}")
-            return
-
     with st.container(border=True, key="prompt_composer"):
-        st.radio(
-            "Model Version",
-            options=[VARIANT_ORIGINAL, VARIANT_ENHANCED],
-            horizontal=True,
-            key="gen_variant_select",
-            label_visibility="collapsed",
-        )
-        variant = str(st.session_state.get("gen_variant_select", VARIANT_ORIGINAL))
-        is_enhanced = variant == VARIANT_ENHANCED
-        if is_enhanced:
-            active_c2i, _ = cached_load_enhanced_vocabularies()
-            active_seq_len = ENHANCED_SEQUENCE_LENGTH
-            placeholder = (
-                "Enter modern English, a story opening, dialogue, or Shakespeare text "
-                "(supports A-Z, a-z, 0-9, quotes, and standard punctuation)..."
+        mode = str(
+            st.radio(
+                "Model Version",
+                options=list(NEW_GEN_SELECTOR_OPTIONS),
+                horizontal=True,
+                key="model_mode",
             )
+        )
+        st.session_state["model_mode_last"] = mode
+
+        if mode == "Compare Models":
+            selected_compare = list(
+                st.multiselect(
+                    "Models to Compare",
+                    options=list(ALL_MODEL_VERSIONS),
+                    key="new_gen_compare_versions",
+                    help="Compare any 2 to 4 versions across Version 1.0 and Version 2.0.",
+                )
+            )
+            target_versions = selected_compare
         else:
-            active_c2i = orig_char_to_id
-            active_seq_len = SEQUENCE_LENGTH
-            placeholder = "Enter a Shakespeare prompt to continue (e.g., To be, or not to be)..."
+            target_versions = [mode]
+
+        has_v2 = any(
+            get_model_version_spec(v).generation == "2.0"
+            for v in target_versions
+            if v in MODEL_VERSION_SPECS
+        )
+        is_v2_only = bool(target_versions) and all(
+            get_model_version_spec(v).generation == "2.0"
+            for v in target_versions
+            if v in MODEL_VERSION_SPECS
+        )
+
+        placeholder = (
+            "Enter modern English, a story opening, dialogue, or Shakespeare text (Version 2.0 · 96 chars)..."
+            if is_v2_only
+            else "Enter a Shakespeare prompt to continue (Version 1.0 · 65 chars)..."
+        )
 
         prompt_text = st.text_area(
             "Starting Seed Prompt",
@@ -384,35 +388,38 @@ def render_new_generation_workspace(
             placeholder=placeholder,
         )
 
-        prompt_status = (
-            validate_enhanced_prompt(prompt_text, active_c2i, sequence_length=active_seq_len)
-            if is_enhanced
-            else validate_prompt(prompt_text, active_c2i)
-        )
-        if not prompt_status.is_valid:
-            st.error(prompt_status.error_message)
-        elif prompt_status.is_short_prompt:
-            st.caption(
-                f"{prompt_status.char_count} chars · left-padded with "
-                f"{prompt_status.padding_chars_needed} space(s) to {active_seq_len} chars"
-            )
-        elif prompt_status.truncated_chars > 0:
-            st.caption(
-                f"{prompt_status.char_count} chars · trailing {active_seq_len} chars used"
-            )
+        prompt_valid = False
+        prompt_err_msg: str | None = None
+        if mode == "Compare Models" and len(target_versions) < 2:
+            st.warning("Select at least two model versions above to compare outputs side-by-side.")
+        else:
+            try:
+                prompt_status, active_seq_len = validate_prompt_for_versions(prompt_text, target_versions)
+                prompt_valid = prompt_status.is_valid
+                prompt_err_msg = prompt_status.error_message
+                if not prompt_status.is_valid:
+                    st.error(prompt_status.error_message)
+                elif prompt_status.is_short_prompt:
+                    st.caption(
+                        f"{prompt_status.char_count} chars · left-padded with "
+                        f"{prompt_status.padding_chars_needed} space(s) to {active_seq_len} chars"
+                    )
+                elif prompt_status.truncated_chars > 0:
+                    st.caption(
+                        f"{prompt_status.char_count} chars · trailing {active_seq_len} chars used"
+                    )
+            except FileNotFoundError as file_err:
+                prompt_err_msg = f"Required vocabulary file missing: {file_err}"
+                st.error(prompt_err_msg)
 
-        c_mode, c_params, c_send = st.columns([2.4, 2.2, 1.1], vertical_alignment="center")
-        with c_mode:
-            mode = str(
-                st.radio(
-                    "Model",
-                    options=["LSTM", "GRU", "Compare Both"],
-                    horizontal=True,
-                    key="model_mode",
-                    label_visibility="collapsed",
-                )
-            )
-            st.session_state["model_mode_last"] = mode
+        c_info, c_params, c_send = st.columns([2.1, 2.5, 1.1], vertical_alignment="center")
+        with c_info:
+            if target_versions:
+                if mode == "Compare Models":
+                    st.caption(f"Comparing: {', '.join(target_versions)}")
+                else:
+                    spec = get_model_version_spec(target_versions[0])
+                    st.caption(f"{spec.version_label} · {spec.vocab_size} chars · {spec.sequence_length} ctx")
 
         with c_params:
             cur_temp = float(st.session_state.get("temperature_slider", DEFAULT_TEMPERATURE))
@@ -420,9 +427,8 @@ def render_new_generation_workspace(
             cur_use_seed = bool(st.session_state.get("use_seed_checkbox", True))
             cur_seed = int(st.session_state.get("seed_input", DEFAULT_RANDOM_SEED))
             cur_topk = int(st.session_state.get("top_k_slider", DEFAULT_TOP_K))
-            cur_rep = float(st.session_state.get("rep_penalty_slider", DEFAULT_REPETITION_PENALTY))
             seed_summary = f"Seed {cur_seed}" if cur_use_seed else "Random"
-            if is_enhanced:
+            if has_v2:
                 topk_lbl = f"Top-K {cur_topk}" if cur_topk > 0 else "Top-K Off"
                 popover_label = f"Temp {cur_temp:.1f} · Len {cur_len} · {topk_lbl} · {seed_summary}"
             else:
@@ -444,23 +450,23 @@ def render_new_generation_workspace(
                     step=STEP_GEN_LENGTH,
                     key="gen_length_slider",
                 )
-                if is_enhanced:
+                if has_v2:
                     top_k = st.slider(
-                        "Top-K Filter (0 disables filtering)",
+                        "Top-K Filter (2.0 models; 0 disables)",
                         min_value=MIN_TOP_K,
                         max_value=MAX_TOP_K,
                         step=1,
                         key="top_k_slider",
                     )
                     rep_penalty = st.slider(
-                        "Repetition Penalty",
+                        "Repetition Penalty (2.0 models)",
                         min_value=MIN_REPETITION_PENALTY,
                         max_value=MAX_REPETITION_PENALTY,
                         step=0.05,
                         key="rep_penalty_slider",
                     )
                     stop_sentence = st.checkbox(
-                        "Stop cleanly at sentence ending",
+                        "Stop cleanly at sentence ending (2.0 models)",
                         key="stop_sentence_checkbox",
                     )
                 else:
@@ -497,23 +503,21 @@ def render_new_generation_workspace(
                 "Generate",
                 icon=":material/arrow_upward:",
                 type="primary",
-                disabled=not prompt_status.is_valid,
+                disabled=not prompt_valid,
                 key="generate_button",
                 width="stretch",
             )
 
     if generate_clicked:
-        if not prompt_status.is_valid:
-            st.error(prompt_status.error_message)
+        if not prompt_valid:
+            st.error(prompt_err_msg or "Invalid prompt input.")
         else:
             try:
                 effective_seed = int(seed_value) if use_seed else None
-                turn_result = run_generation_for_variant(
-                    variant=variant,
-                    mode=mode,
+                turn_result = run_generation_for_versions(
+                    mode_label=mode,
+                    version_labels=target_versions,
                     prompt_text=prompt_text,
-                    orig_char_to_id=orig_char_to_id,
-                    orig_id_to_char=orig_id_to_char,
                     num_chars=int(num_chars),
                     temperature=float(temperature),
                     top_k=int(top_k),
@@ -525,7 +529,7 @@ def render_new_generation_workspace(
                 st.session_state["last_generation"] = turn_result
                 st.session_state["chat_history"].append(turn_result)
                 st.session_state["active_turn_index"] = len(st.session_state["chat_history"]) - 1
-                if turn_result["mode"] == "Compare Both":
+                if len(target_versions) > 1:
                     st.session_state["last_comparison"] = turn_result
             except ValueError as val_err:
                 st.error(f"Input validation error: {val_err}")
@@ -541,7 +545,7 @@ def render_new_generation_workspace(
         history: list[dict[str, Any]] = st.session_state.get("chat_history", [])
         if not history:
             _render_welcome_screen(
-                variant=variant,
+                is_v2_only=is_v2_only,
                 orig_presets=orig_presets,
                 on_pick_preset=on_pick_preset,
             )

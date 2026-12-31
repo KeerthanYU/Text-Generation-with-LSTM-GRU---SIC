@@ -441,5 +441,73 @@ class TestStage3ConversationAndGeneration(unittest.TestCase):
         self.assertEqual(drop2, 2)
 
 
+class TestModelVersioningIsolation(unittest.TestCase):
+    """Verify independent loading, vocab isolation, and generation across all 4 versions."""
+
+    def test_all_four_versions_load_independently_with_strict_vocab_isolation(self) -> None:
+        from app import ui_helpers as h
+
+        self.assertEqual(h.ALL_MODEL_VERSIONS, ("LSTM 1.0", "GRU 1.0", "LSTM 2.0", "GRU 2.0"))
+        for final_ckpt in ("LSTM_final.keras", "GRU_final.keras"):
+            self.assertTrue((MODELS_DIR / final_ckpt).is_file())
+
+        loaded: dict[str, object] = {}
+        for ver in h.ALL_MODEL_VERSIONS:
+            spec = h.get_model_version_spec(ver)
+            c2i, i2c = h.load_vocabularies_for_version(ver)
+            model = h.load_model_for_version(ver)
+            loaded[ver] = model
+
+            self.assertEqual(len(c2i), spec.vocab_size)
+            self.assertEqual(len(i2c), spec.vocab_size)
+            self.assertEqual(tuple(model.input_shape), (None, spec.sequence_length))
+            self.assertEqual(tuple(model.output_shape), (None, spec.sequence_length, spec.vocab_size))
+            self.assertEqual(model.count_params(), spec.parameter_count)
+            self.assertTrue((MODELS_DIR / spec.checkpoint_name).is_file())
+
+        self.assertIsNot(loaded["LSTM 1.0"], loaded["LSTM 2.0"])
+        self.assertIsNot(loaded["GRU 1.0"], loaded["GRU 2.0"])
+
+        # Cross-version prompt validation never relaxes 1.0 models onto the 96-char vocabulary.
+        bad_mix, seq_len_mix = h.validate_prompt_for_versions("Year 2026 @ AI", ["LSTM 1.0", "LSTM 2.0"])
+        self.assertFalse(bad_mix.is_valid)
+        self.assertIn("LSTM 1.0", bad_mix.error_message or "")
+        self.assertEqual(seq_len_mix, 100)
+
+        ok_v2_only, seq_len_v2 = h.validate_prompt_for_versions("Year 2026 @ AI", ["LSTM 2.0", "GRU 2.0"])
+        self.assertTrue(ok_v2_only.is_valid)
+        self.assertEqual(seq_len_v2, 160)
+
+    def test_all_four_versions_generate_text_independently(self) -> None:
+        from app import ui_helpers as h
+
+        prompts = {
+            "LSTM 1.0": "To be, or not to be",
+            "GRU 1.0": "To be, or not to be",
+            "LSTM 2.0": "In 2026, science and art ",
+            "GRU 2.0": "In 2026, science and art ",
+        }
+        for ver, prompt in prompts.items():
+            spec = h.get_model_version_spec(ver)
+            res = h.generate_for_model_version(
+                ver,
+                prompt_text=prompt,
+                num_chars=50,
+                temperature=0.8,
+                top_k=10 if spec.generation == "2.0" else 0,
+                repetition_penalty=1.15 if spec.generation == "2.0" else 1.0,
+                random_seed=42,
+                use_seed=True,
+                use_streamlit_cache=False,
+            )
+            self.assertEqual(res.model_version, ver)
+            self.assertEqual(res.checkpoint_name, spec.checkpoint_name)
+            self.assertEqual(res.num_chars_generated, 50)
+            c2i, _ = h.load_vocabularies_for_version(ver)
+            self.assertTrue(set(res.full_text).issubset(c2i.keys()))
+            dl_txt = h.format_generation_download_txt(res)
+            self.assertIn(f"Model: {ver} ({spec.checkpoint_name})", dl_txt)
+
+
 if __name__ == "__main__":
     unittest.main()

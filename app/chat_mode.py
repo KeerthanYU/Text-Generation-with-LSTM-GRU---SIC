@@ -19,6 +19,7 @@ if str(PROJECT_ROOT) not in sys.path:
 try:
     from app.ui_helpers import (  # noqa: E402
         CHAT_STARTER_PROMPTS,
+        CONVERSATIONAL_MODEL_VERSIONS,
         DEFAULT_CHAT_LENGTH,
         DEFAULT_CHAT_REPETITION_PENALTY,
         DEFAULT_CHAT_TEMPERATURE,
@@ -40,6 +41,7 @@ try:
         format_chat_transcript_txt,
         generate_chat_reply,
         get_chat_starter_prompts,
+        get_model_version_spec,
         validate_enhanced_prompt,
     )
 except ModuleNotFoundError:
@@ -47,6 +49,7 @@ except ModuleNotFoundError:
         sys.path.insert(0, str(APP_DIR))
     from ui_helpers import (  # type: ignore[no-redef] # noqa: E402
         CHAT_STARTER_PROMPTS,
+        CONVERSATIONAL_MODEL_VERSIONS,
         DEFAULT_CHAT_LENGTH,
         DEFAULT_CHAT_REPETITION_PENALTY,
         DEFAULT_CHAT_TEMPERATURE,
@@ -68,6 +71,7 @@ except ModuleNotFoundError:
         format_chat_transcript_txt,
         generate_chat_reply,
         get_chat_starter_prompts,
+        get_model_version_spec,
         validate_enhanced_prompt,
     )
 
@@ -89,7 +93,7 @@ def _ensure_chat_state() -> None:
     defaults: dict[str, Any] = {
         "convo_messages": [],
         "chat_input_text": "",
-        "chat_model_select": "LSTM",
+        "chat_model_select": CONVERSATIONAL_MODEL_VERSIONS[0],
         "chat_temp_slider": DEFAULT_CHAT_TEMPERATURE,
         "chat_max_len_slider": DEFAULT_CHAT_LENGTH,
         "chat_topk_slider": DEFAULT_CHAT_TOP_K,
@@ -149,9 +153,10 @@ def _render_chat_turns(turns: list[dict[str, Any]]) -> None:
         )
 
         m_name = turn["model_name"]
+        m_version = turn.get("model_version") or f"{m_name} 2.0"
         badge_cls = "model-badge-lstm" if m_name == "LSTM" else "model-badge-gru"
         st.markdown(
-            f'<span class="model-badge {badge_cls}">{html.escape(m_name)} Enhanced</span>',
+            f'<span class="model-badge {badge_cls}">{html.escape(m_version)}</span>',
             unsafe_allow_html=True,
         )
         st.markdown(
@@ -195,9 +200,9 @@ def render_conversational_ai_page() -> None:
         return
 
     st.info(
-        "**Model Scope Notice:** Replies are generated locally character-by-character by our "
-        "Enhanced LSTM (`156,256` params) and Enhanced GRU (`123,744` params) models using a "
-        "`160`-character sliding context window (`USER:` / `ASSISTANT:`). "
+        "**Model Scope Notice:** Replies are generated locally character-by-character by "
+        "**LSTM 2.0** (`156,256` params) or **GRU 2.0** (`123,744` params) using the `96`-char "
+        "expanded vocabulary and a `160`-character sliding context window (`USER:` / `ASSISTANT:`). "
         "These compact recurrent models demonstrate conversational style adaptation within "
         "their size limits and do **not** use Transformers, external LLM APIs, or ChatGPT-level "
         "factual reasoning."
@@ -223,8 +228,8 @@ def render_conversational_ai_page() -> None:
         with c_model:
             model_choice = str(
                 st.radio(
-                    "Model",
-                    options=["LSTM", "GRU"],
+                    "Model Version",
+                    options=list(CONVERSATIONAL_MODEL_VERSIONS),
                     horizontal=True,
                     key="chat_model_select",
                     label_visibility="collapsed",
@@ -312,12 +317,15 @@ def render_conversational_ai_page() -> None:
                 (t["user_message"], t["reply"])
                 for t in st.session_state.get("convo_messages", [])
             ]
-            with st.spinner(f"Generating reply with Enhanced {model_choice}..."):
-                enh_model = cached_load_enhanced_model(model_choice)
-                st.session_state["loaded_models"].add(f"{model_choice} (Enh)")
+            spec = get_model_version_spec(model_choice)
+            if spec.generation != "2.0":
+                raise ValueError(f"Conversational AI requires a Version 2.0 model, got {model_choice!r}.")
+            with st.spinner(f"Generating reply with {spec.version_label}..."):
+                enh_model = cached_load_enhanced_model(spec.architecture)
+                st.session_state["loaded_models"].add(spec.version_label)
                 reply_res = generate_chat_reply(
                     model=enh_model,
-                    model_name=model_choice,
+                    model_name=spec.architecture,
                     user_message=user_msg,
                     history_turns=turns_raw,
                     char_to_id=enh_c2i,
@@ -333,6 +341,7 @@ def render_conversational_ai_page() -> None:
             st.session_state["convo_messages"].append(
                 {
                     "model_name": reply_res.model_name,
+                    "model_version": spec.version_label,
                     "user_message": reply_res.user_message,
                     "reply": reply_res.reply,
                     "num_chars_generated": reply_res.num_chars_generated,
@@ -346,6 +355,7 @@ def render_conversational_ai_page() -> None:
                 }
             )
             st.session_state["_chat_reset_input"] = True
+            st.rerun()
         except ValueError as val_err:
             st.error(f"Input validation error: {val_err}")
         except FileNotFoundError as file_err:

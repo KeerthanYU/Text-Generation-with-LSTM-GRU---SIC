@@ -194,6 +194,74 @@ RESULT_GRAPH_SPECS: list[dict[str, str]] = [
 # ==========================================
 
 @dataclass(frozen=True)
+class ModelVersionSpec:
+    """Immutable metadata isolating 1.0 (Original) vs 2.0 (Enhanced) model generations."""
+
+    version_label: str
+    generation: str
+    architecture: str
+    checkpoint_name: str
+    vocab_size: int
+    sequence_length: int
+    parameter_count: int
+    description: str
+
+
+MODEL_VERSION_SPECS: dict[str, ModelVersionSpec] = {
+    "LSTM 1.0": ModelVersionSpec(
+        version_label="LSTM 1.0",
+        generation="1.0",
+        architecture="LSTM",
+        checkpoint_name="LSTM_best.keras",
+        vocab_size=VOCAB_SIZE,
+        sequence_length=SEQUENCE_LENGTH,
+        parameter_count=148289,
+        description="Original Shakespeare LSTM (65-char vocab, 100-char context)",
+    ),
+    "GRU 1.0": ModelVersionSpec(
+        version_label="GRU 1.0",
+        generation="1.0",
+        architecture="GRU",
+        checkpoint_name="GRU_best.keras",
+        vocab_size=VOCAB_SIZE,
+        sequence_length=SEQUENCE_LENGTH,
+        parameter_count=115777,
+        description="Original Shakespeare GRU (65-char vocab, 100-char context)",
+    ),
+    "LSTM 2.0": ModelVersionSpec(
+        version_label="LSTM 2.0",
+        generation="2.0",
+        architecture="LSTM",
+        checkpoint_name="lstm_enhanced.keras",
+        vocab_size=ENHANCED_VOCAB_SIZE,
+        sequence_length=ENHANCED_SEQUENCE_LENGTH,
+        parameter_count=156256,
+        description="Enhanced multi-domain LSTM (96-char vocab, 160-char context)",
+    ),
+    "GRU 2.0": ModelVersionSpec(
+        version_label="GRU 2.0",
+        generation="2.0",
+        architecture="GRU",
+        checkpoint_name="gru_enhanced.keras",
+        vocab_size=ENHANCED_VOCAB_SIZE,
+        sequence_length=ENHANCED_SEQUENCE_LENGTH,
+        parameter_count=123744,
+        description="Enhanced multi-domain GRU (96-char vocab, 160-char context)",
+    ),
+}
+
+ALL_MODEL_VERSIONS: tuple[str, ...] = ("LSTM 1.0", "GRU 1.0", "LSTM 2.0", "GRU 2.0")
+NEW_GEN_SELECTOR_OPTIONS: tuple[str, ...] = (
+    "LSTM 1.0",
+    "GRU 1.0",
+    "LSTM 2.0",
+    "GRU 2.0",
+    "Compare Models",
+)
+CONVERSATIONAL_MODEL_VERSIONS: tuple[str, ...] = ("LSTM 2.0", "GRU 2.0")
+
+
+@dataclass(frozen=True)
 class PromptValidationResult:
     """Validation outcome and sequence window metadata for a user seed prompt."""
 
@@ -228,6 +296,7 @@ class GenerationResult:
     repetition_penalty: float = 1.0
     model_variant: str = "Original"
     stop_reason: str = "max_length"
+    model_version: str = ""
 
 
 # ==========================================
@@ -861,12 +930,16 @@ def load_evaluation_bundle() -> dict[str, Any]:
 def format_generation_download_txt(result: GenerationResult) -> str:
     """Format a single generation result as plain text with a concise metadata header."""
     seed_label = str(result.random_seed) if result.random_seed is not None else "Not fixed (random)"
+    model_display = result.model_version or result.model_name
     lines = [
         "=== Character-Level Text Generation Output ===",
-        f"Model: {result.model_name} ({result.checkpoint_name})",
+        f"Model: {model_display} ({result.checkpoint_name})",
     ]
     if result.model_variant != "Original":
-        lines.append(f"Variant: {result.model_variant} (160-char context, 96-char vocab)")
+        lines.append(
+            f"Generation: {result.model_variant} ({ENHANCED_SEQUENCE_LENGTH}-char context, "
+            f"{ENHANCED_VOCAB_SIZE}-char vocab)"
+        )
     lines.extend(
         [
             f"Prompt: {result.prompt!r}",
@@ -896,39 +969,43 @@ def format_comparison_download_txt(
     lstm_result: GenerationResult,
     gru_result: GenerationResult,
 ) -> str:
-    """Format side-by-side LSTM vs GRU generation outputs into a plain text export."""
-    seed_label = (
-        str(lstm_result.random_seed)
-        if lstm_result.random_seed is not None
-        else "Not fixed (random)"
+    """Format side-by-side comparison generation outputs into a plain text export."""
+    return format_multi_comparison_download_txt([lstm_result, gru_result])
+
+
+def format_multi_comparison_download_txt(results: list[GenerationResult]) -> str:
+    """Format two or more versioned generation outputs into a plain text export."""
+    if not results:
+        return ""
+    first = results[0]
+    seed_label = str(first.random_seed) if first.random_seed is not None else "Not fixed (random)"
+    is_two_model_baseline = (
+        len(results) == 2
+        and results[0].model_name == "LSTM"
+        and results[1].model_name == "GRU"
+        and results[0].model_variant == "Original"
+        and results[1].model_variant == "Original"
     )
     lines = [
-        "=== LSTM vs GRU Text Generation Comparison ===",
-        f"Variant: {lstm_result.model_variant}",
-        f"Prompt: {lstm_result.prompt!r}",
-        f"Temperature: {lstm_result.temperature}",
+        "=== LSTM vs GRU Text Generation Comparison ==="
+        if is_two_model_baseline
+        else "=== Model Version Text Generation Comparison ===",
+        f"Models Compared: {', '.join(r.model_version or r.model_name for r in results)}",
+        f"Prompt: {first.prompt!r}",
+        f"Temperature: {first.temperature}",
+        f"Generation Length: {first.num_chars_requested} characters",
+        f"Random Seed: {seed_label}",
     ]
-    if lstm_result.top_k > 0 or lstm_result.repetition_penalty > 1.0:
+    for res in results:
+        label = res.model_version or res.model_name
         lines.append(
-            f"Sampling Controls: Top-K={lstm_result.top_k or 'Disabled'}, "
-            f"Repetition Penalty={lstm_result.repetition_penalty:.2f}"
+            f"{label} Time: {res.elapsed_seconds:.3f} s ({res.chars_per_second:.1f} chars/s)"
         )
-    lines.extend(
-        [
-            f"Generation Length: {lstm_result.num_chars_requested} characters",
-            f"Random Seed: {seed_label}",
-            f"LSTM Time: {lstm_result.elapsed_seconds:.3f} s ({lstm_result.chars_per_second:.1f} chars/s)",
-            f"GRU Time:  {gru_result.elapsed_seconds:.3f} s ({gru_result.chars_per_second:.1f} chars/s)",
-            "==============================================",
-            "",
-            "--- LSTM Output ---",
-            lstm_result.full_text,
-            "",
-            "--- GRU Output ---",
-            gru_result.full_text,
-            "",
-        ]
-    )
+    lines.append("==============================================")
+    for res in results:
+        label = res.model_version or res.model_name
+        lines.extend(["", f"--- {label} ({res.checkpoint_name}) Output ---", res.full_text])
+    lines.append("")
     return "\n".join(lines)
 
 
@@ -936,13 +1013,14 @@ def format_chat_transcript_txt(turns: list[dict[str, Any]]) -> str:
     """Format multi-turn Conversational AI session into a downloadable plain text transcript."""
     lines = [
         "=== SIC Neural Text Studio — Conversational AI Transcript ===",
-        "Models: Character-Level Enhanced LSTM / GRU (160-char context, 96-char vocab)",
+        "Models: Character-Level LSTM 2.0 / GRU 2.0 (160-char context, 96-char vocab)",
         "Note: Generated locally without Transformers or external LLM APIs.",
         "================================================================",
         "",
     ]
     for idx, turn in enumerate(turns, start=1):
-        lines.append(f"[Turn {idx} · {turn.get('model_name', 'LSTM')} Enhanced]")
+        model_disp = turn.get("model_version") or f"{turn.get('model_name', 'LSTM')} 2.0"
+        lines.append(f"[Turn {idx} · {model_disp}]")
         lines.append(f"USER: {turn.get('user_message', '')}")
         lines.append(f"ASSISTANT: {turn.get('reply', '')}")
         lines.append(
@@ -955,18 +1033,18 @@ def format_chat_transcript_txt(turns: list[dict[str, Any]]) -> str:
 
 
 # ==========================================
-# STREAMLIT CACHED WRAPPERS
+# STREAMLIT CACHED WRAPPERS (1.0 & 2.0 ISOLATED)
 # ==========================================
 
 @st.cache_data(show_spinner=False)
 def cached_load_vocabularies() -> tuple[dict[str, int], dict[int, str]]:
-    """Streamlit-cached loader for the 65-character vocabulary mappings."""
+    """Streamlit-cached loader strictly for Version 1.0 65-character vocabulary."""
     return load_vocabularies()
 
 
-@st.cache_resource(show_spinner="Loading trained model...")
+@st.cache_resource(show_spinner="Loading Version 1.0 model...")
 def cached_load_model(model_name: str) -> tf.keras.Model:
-    """Streamlit-cached loader for LSTM_best.keras or GRU_best.keras with graph warmup."""
+    """Streamlit-cached loader strictly for Version 1.0 (LSTM_best.keras / GRU_best.keras)."""
     model = load_trained_model(model_name)
     warmup_compiled_model(model)
     return model
@@ -974,16 +1052,104 @@ def cached_load_model(model_name: str) -> tf.keras.Model:
 
 @st.cache_data(show_spinner=False)
 def cached_load_enhanced_vocabularies() -> tuple[dict[str, int], dict[int, str]]:
-    """Streamlit-cached loader for the expanded 96-character vocabulary mappings."""
+    """Streamlit-cached loader strictly for Version 2.0 96-character vocabulary."""
     return load_enhanced_vocabularies()
 
 
-@st.cache_resource(show_spinner="Loading enhanced model...")
+@st.cache_resource(show_spinner="Loading Version 2.0 enhanced model...")
 def cached_load_enhanced_model(model_name: str) -> tf.keras.Model:
-    """Streamlit-cached loader for lstm_enhanced.keras or gru_enhanced.keras with warmup."""
+    """Streamlit-cached loader strictly for Version 2.0 (lstm_enhanced.keras / gru_enhanced.keras)."""
     model = load_enhanced_model(model_name)
     warmup_enhanced_model(model)
     return model
+
+
+def get_model_version_spec(version_label: str) -> ModelVersionSpec:
+    """Validate and return immutable spec for 'LSTM 1.0', 'GRU 1.0', 'LSTM 2.0', or 'GRU 2.0'."""
+    if not isinstance(version_label, str):
+        raise ValueError(f"Model version must be a string, got {type(version_label).__name__}.")
+    cleaned = " ".join(version_label.strip().split())
+    for key, spec in MODEL_VERSION_SPECS.items():
+        if cleaned.upper() == key.upper():
+            return spec
+    raise ValueError(
+        f"Unsupported model version {version_label!r}. Expected one of {ALL_MODEL_VERSIONS}."
+    )
+
+
+def load_vocabularies_for_version(version_label: str) -> tuple[dict[str, int], dict[int, str]]:
+    """Load vocabulary strictly matching model generation ('1.0' -> 65, '2.0' -> 96)."""
+    spec = get_model_version_spec(version_label)
+    if spec.generation == "1.0":
+        return load_vocabularies()
+    return load_enhanced_vocabularies()
+
+
+def cached_load_vocabularies_for_version(version_label: str) -> tuple[dict[str, int], dict[int, str]]:
+    """Cached vocabulary lookup keeping Version 1.0 and Version 2.0 strictly isolated."""
+    spec = get_model_version_spec(version_label)
+    if spec.generation == "1.0":
+        return cached_load_vocabularies()
+    return cached_load_enhanced_vocabularies()
+
+
+def load_model_for_version(version_label: str) -> tf.keras.Model:
+    """Independently load uncached checkpoint for any of the four model versions."""
+    spec = get_model_version_spec(version_label)
+    if spec.generation == "1.0":
+        return load_trained_model(spec.architecture)
+    return load_enhanced_model(spec.architecture)
+
+
+def cached_load_model_for_version(version_label: str) -> tf.keras.Model:
+    """Cached model lookup keeping Version 1.0 and Version 2.0 caches independent."""
+    spec = get_model_version_spec(version_label)
+    if spec.generation == "1.0":
+        return cached_load_model(spec.architecture)
+    return cached_load_enhanced_model(spec.architecture)
+
+
+def validate_prompt_for_versions(
+    prompt_text: str,
+    version_labels: list[str] | tuple[str, ...],
+) -> tuple[PromptValidationResult | EnhancedPromptValidation, int]:
+    """Validate prompt strictly against every selected version's independent vocabulary."""
+    specs = [get_model_version_spec(v) for v in version_labels]
+    if not specs:
+        raise ValueError("Select at least one model version.")
+
+    has_v1 = any(s.generation == "1.0" for s in specs)
+    has_v2 = any(s.generation == "2.0" for s in specs)
+
+    if has_v1:
+        v1_c2i, _ = cached_load_vocabularies()
+        v1_status = validate_prompt(prompt_text, v1_c2i)
+        if not v1_status.is_valid:
+            if has_v2 and v1_status.unsupported_chars:
+                v1_names = ", ".join(s.version_label for s in specs if s.generation == "1.0")
+                bad = ", ".join(_format_unsupported_char(c) for c in v1_status.unsupported_chars)
+                return (
+                    PromptValidationResult(
+                        is_valid=False,
+                        normalized_prompt=v1_status.normalized_prompt,
+                        unsupported_chars=v1_status.unsupported_chars,
+                        error_message=(
+                            f"Unsupported character(s) for {v1_names} (65-char vocab): {bad}. "
+                            "Edit the prompt for Version 1.0 compatibility or compare only 2.0 models."
+                        ),
+                        char_count=v1_status.char_count,
+                        is_short_prompt=v1_status.is_short_prompt,
+                        padding_chars_needed=v1_status.padding_chars_needed,
+                        truncated_chars=v1_status.truncated_chars,
+                    ),
+                    SEQUENCE_LENGTH,
+                )
+            return v1_status, SEQUENCE_LENGTH
+        return v1_status, (ENHANCED_SEQUENCE_LENGTH if has_v2 else SEQUENCE_LENGTH)
+
+    v2_c2i, _ = cached_load_enhanced_vocabularies()
+    v2_status = validate_enhanced_prompt(prompt_text, v2_c2i, sequence_length=ENHANCED_SEQUENCE_LENGTH)
+    return v2_status, ENHANCED_SEQUENCE_LENGTH
 
 
 def generate_text_enhanced_for_ui(
@@ -1000,6 +1166,7 @@ def generate_text_enhanced_for_ui(
     stop_on_sentence_end: bool = False,
     random_seed: int | None = None,
     use_seed: bool = False,
+    model_version: str = "",
 ) -> GenerationResult:
     """Adapter mapping EnhancedGenerationResult cleanly onto GenerationResult for UI sharing."""
     enh: EnhancedGenerationResult = generate_enhanced_text(
@@ -1016,6 +1183,7 @@ def generate_text_enhanced_for_ui(
         random_seed=random_seed,
         use_seed=use_seed,
     )
+    resolved_ver = model_version or f"{enh.model_name} 2.0"
     return GenerationResult(
         model_name=enh.model_name,
         checkpoint_name=enh.checkpoint_name,
@@ -1032,8 +1200,81 @@ def generate_text_enhanced_for_ui(
         engine_used=enh.engine_used,
         top_k=enh.top_k,
         repetition_penalty=enh.repetition_penalty,
-        model_variant="Enhanced",
+        model_variant="Enhanced (2.0)",
         stop_reason=enh.stop_reason,
+        model_version=resolved_ver,
+    )
+
+
+def generate_for_model_version(
+    version_label: str,
+    *,
+    prompt_text: str,
+    num_chars: int = DEFAULT_GEN_LENGTH,
+    temperature: float = DEFAULT_TEMPERATURE,
+    top_k: int = DEFAULT_TOP_K,
+    repetition_penalty: float = DEFAULT_REPETITION_PENALTY,
+    stop_on_sentence_end: bool = False,
+    random_seed: int | None = None,
+    use_seed: bool = False,
+    use_streamlit_cache: bool = True,
+) -> GenerationResult:
+    """Execute isolated text generation for 'LSTM 1.0', 'GRU 1.0', 'LSTM 2.0', or 'GRU 2.0'."""
+    spec = get_model_version_spec(version_label)
+    if use_streamlit_cache:
+        c2i, i2c = cached_load_vocabularies_for_version(spec.version_label)
+        model = cached_load_model_for_version(spec.version_label)
+    else:
+        c2i, i2c = load_vocabularies_for_version(spec.version_label)
+        model = load_model_for_version(spec.version_label)
+
+    if spec.generation == "1.0":
+        res = generate_text_with_fallback(
+            model=model,
+            model_name=spec.architecture,
+            seed_text=prompt_text,
+            char_to_id=c2i,
+            id_to_char=i2c,
+            num_chars=num_chars,
+            temperature=temperature,
+            random_seed=random_seed,
+            use_seed=use_seed,
+        )
+        return GenerationResult(
+            model_name=res.model_name,
+            checkpoint_name=res.checkpoint_name,
+            prompt=res.prompt,
+            full_text=res.full_text,
+            continuation=res.continuation,
+            num_chars_requested=res.num_chars_requested,
+            num_chars_generated=res.num_chars_generated,
+            temperature=res.temperature,
+            random_seed=res.random_seed,
+            elapsed_seconds=res.elapsed_seconds,
+            chars_per_second=res.chars_per_second,
+            metrics=res.metrics,
+            engine_used=res.engine_used,
+            top_k=0,
+            repetition_penalty=1.0,
+            model_variant="Original (1.0)",
+            stop_reason="max_length",
+            model_version=spec.version_label,
+        )
+
+    return generate_text_enhanced_for_ui(
+        model=model,
+        model_name=spec.architecture,
+        seed_text=prompt_text,
+        char_to_id=c2i,
+        id_to_char=i2c,
+        num_chars=num_chars,
+        temperature=temperature,
+        top_k=top_k,
+        repetition_penalty=repetition_penalty,
+        stop_on_sentence_end=stop_on_sentence_end,
+        random_seed=random_seed,
+        use_seed=use_seed,
+        model_version=spec.version_label,
     )
 
 

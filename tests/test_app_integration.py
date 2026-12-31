@@ -266,30 +266,33 @@ class TestStreamlitAppEndToEnd(unittest.TestCase):
         self.assertTrue(at.session_state["use_seed_checkbox"])
         self.assertGreaterEqual(at.session_state["seed_input"], 0)
 
-        # Restore preset 0 and run single LSTM generation
+        # Restore preset 0 and run single LSTM 1.0 generation
         at.button(key="welcome_preset_0").click().run()
-        at.radio(key="model_mode").set_value("LSTM")
+        at.radio(key="model_mode").set_value("LSTM 1.0")
         at.slider(key="gen_length_slider").set_value(50)
         at.slider(key="temperature_slider").set_value(0.8)
         at.number_input(key="seed_input").set_value(42)
         at.button(key="generate_button").click().run()
         self.assertFalse(at.exception)
-        self.assertEqual(at.session_state["last_generation"]["outputs"]["LSTM"].num_chars_generated, 50)
+        self.assertEqual(at.session_state["last_generation"]["outputs"]["LSTM 1.0"].num_chars_generated, 50)
         self.assertEqual(len(at.session_state["chat_history"]), 1)
         self.assertGreaterEqual(len(at.get("code")), 1)
 
-        # Single GRU generation appends to conversation history
-        at.radio(key="model_mode").set_value("GRU").run()
+        # Single GRU 1.0 generation appends to conversation history
+        at.radio(key="model_mode").set_value("GRU 1.0").run()
         at.button(key="generate_button").click().run()
         self.assertFalse(at.exception)
-        self.assertEqual(at.session_state["last_generation"]["outputs"]["GRU"].num_chars_generated, 50)
+        self.assertEqual(at.session_state["last_generation"]["outputs"]["GRU 1.0"].num_chars_generated, 50)
         self.assertEqual(len(at.session_state["chat_history"]), 2)
 
-        # Compare Both + downloads + Copy st.code blocks + conversation history preserved
-        at.radio(key="model_mode").set_value("Compare Both").run()
+        # Compare Models (default LSTM 1.0 vs GRU 1.0) + downloads + history preserved
+        at.radio(key="model_mode").set_value("Compare Models").run()
         at.button(key="generate_button").click().run()
         self.assertFalse(at.exception)
-        self.assertEqual(set(at.session_state["last_generation"]["outputs"].keys()), {"LSTM", "GRU"})
+        self.assertEqual(
+            set(at.session_state["last_generation"]["outputs"].keys()),
+            {"LSTM 1.0", "GRU 1.0"},
+        )
         self.assertEqual(len(at.session_state["chat_history"]), 3)
         self.assertGreaterEqual(len(at.get("download_button")), 5)
         self.assertGreaterEqual(len(at.get("code")), 4)
@@ -298,7 +301,7 @@ class TestStreamlitAppEndToEnd(unittest.TestCase):
         at.button(key="hist_btn_0").click().run()
         self.assertFalse(at.exception)
         self.assertEqual(at.session_state["active_turn_index"], 0)
-        self.assertEqual(at.session_state["last_generation"]["mode"], "LSTM")
+        self.assertEqual(at.session_state["last_generation"]["mode"], "LSTM 1.0")
 
         # Clear history button clears conversation history and active turn
         at.button(key="clear_history_btn").click().run()
@@ -316,7 +319,7 @@ class TestStreamlitAppEndToEnd(unittest.TestCase):
         st.cache_resource.clear()
         with patch.object(h, "load_trained_model", side_effect=FileNotFoundError("Missing file")):
             at.text_area(key="prompt_text").set_value("To be, or not to be").run()
-            at.radio(key="model_mode").set_value("LSTM").run()
+            at.radio(key="model_mode").set_value("LSTM 1.0").run()
             at.button(key="generate_button").click().run()
         st.cache_resource.clear()
         self.assertFalse(at.exception)
@@ -329,7 +332,10 @@ class TestStreamlitAppEndToEnd(unittest.TestCase):
         at.slider(key="compare_len_slider").set_value(50)
         at.button(key="compare_run_button").click().run()
         self.assertFalse(at.exception)
-        self.assertEqual(set(at.session_state["last_comparison"]["outputs"].keys()), {"LSTM", "GRU"})
+        self.assertEqual(
+            set(at.session_state["last_comparison"]["outputs"].keys()),
+            {"LSTM 1.0", "GRU 1.0"},
+        )
 
         at.button(key="nav_btn_2").click().run()
         self.assertFalse(at.exception)
@@ -360,64 +366,79 @@ class TestStreamlitAppEndToEnd(unittest.TestCase):
         self.assertEqual(at.session_state["nav_page"], "New Generation")
         self.assertEqual(at.session_state["chat_history"], [])
 
-    def test_stage3_enhanced_creative_and_conversational_ui(self) -> None:
+    def test_versioned_models_creative_comparison_and_chat_ui(self) -> None:
         app_path = str(PROJECT_ROOT / "app" / "app.py")
-        at = AppTest.from_file(app_path, default_timeout=90)
+        at = AppTest.from_file(app_path, default_timeout=120)
         at.run()
         self.assertFalse(at.exception)
 
-        # 1. Switch New Generation to Enhanced (96-char, 160-ctx) mode & run Enhanced LSTM
-        at.radio(key="gen_variant_select").set_value(h.VARIANT_ENHANCED).run()
+        # Verify selector exposes all 5 options: LSTM 1.0, GRU 1.0, LSTM 2.0, GRU 2.0, Compare Models
+        self.assertEqual(
+            list(at.radio(key="model_mode").options),
+            ["LSTM 1.0", "GRU 1.0", "LSTM 2.0", "GRU 2.0", "Compare Models"],
+        )
+
+        # 1. Select LSTM 2.0 on New Generation & verify modern preset + Top-K controls work
+        at.radio(key="model_mode").set_value("LSTM 2.0").run()
         self.assertFalse(at.exception)
         at.button(key="welcome_enh_preset_0").click().run()
         self.assertIn("2026", at.session_state["prompt_text"])
         at.slider(key="gen_length_slider").set_value(50)
         at.slider(key="top_k_slider").set_value(10)
         at.slider(key="rep_penalty_slider").set_value(1.15)
-        at.radio(key="model_mode").set_value("LSTM")
         at.button(key="generate_button").click().run()
         self.assertFalse(at.exception)
-        last_gen = at.session_state["last_generation"]
-        self.assertEqual(last_gen["variant"], h.VARIANT_ENHANCED)
-        self.assertEqual(last_gen["outputs"]["LSTM"].num_chars_generated, 50)
-        self.assertEqual(last_gen["outputs"]["LSTM"].model_variant, "Enhanced")
+        last_l2 = at.session_state["last_generation"]
+        self.assertEqual(last_l2["outputs"]["LSTM 2.0"].model_version, "LSTM 2.0")
+        self.assertEqual(last_l2["outputs"]["LSTM 2.0"].num_chars_generated, 50)
 
-        # 2. Switch Model Comparison to Enhanced mode & compare both models
+        # Also test GRU 2.0 cleanly on the same modern prompt
+        at.radio(key="model_mode").set_value("GRU 2.0").run()
+        at.button(key="generate_button").click().run()
+        self.assertFalse(at.exception)
+        last_g2 = at.session_state["last_generation"]
+        self.assertEqual(last_g2["outputs"]["GRU 2.0"].model_version, "GRU 2.0")
+        self.assertEqual(last_g2["outputs"]["GRU 2.0"].num_chars_generated, 50)
+
+        # 2. Navigate to Model Comparison & run All 4 Versions (LSTM 1.0, GRU 1.0, LSTM 2.0, GRU 2.0)
         at.button(key="nav_btn_1").click().run()
         self.assertFalse(at.exception)
-        at.radio(key="compare_variant_radio").set_value(h.VARIANT_ENHANCED).run()
-        at.text_area(key="compare_prompt_text").set_value("In 2026, machine learning helps us ")
+        at.button(key="comp_quick_all4").click().run()
+        at.text_area(key="compare_prompt_text").set_value("First Citizen:\nBefore we proceed")
         at.slider(key="compare_len_slider").set_value(50)
         at.button(key="compare_run_button").click().run()
         self.assertFalse(at.exception)
-        self.assertEqual(set(at.session_state["last_comparison"]["outputs"].keys()), {"LSTM", "GRU"})
-        self.assertEqual(at.session_state["last_comparison"]["variant"], h.VARIANT_ENHANCED)
+        self.assertEqual(
+            set(at.session_state["last_comparison"]["outputs"].keys()),
+            {"LSTM 1.0", "GRU 1.0", "LSTM 2.0", "GRU 2.0"},
+        )
 
-        # 3. Navigate to Conversational AI (nav_btn_4) and verify multi-turn chat + validation
+        # 3. Navigate to Conversational AI (nav_btn_4) -> LSTM 2.0 & GRU 2.0 multi-turn chat
         at.button(key="nav_btn_4").click().run()
         self.assertFalse(at.exception)
         self.assertEqual(at.session_state["nav_page"], "Conversational AI")
+        self.assertEqual(list(at.radio(key="chat_model_select").options), ["LSTM 2.0", "GRU 2.0"])
         self.assertTrue(any("160" in info.value and "character" in info.value.lower() for info in at.info))
 
-        # Turn 1 with Enhanced LSTM via starter chip
+        # Turn 1 with LSTM 2.0
         at.button(key="chat_starter_1").click().run()
         at.slider(key="chat_max_len_slider").set_value(40)
-        at.radio(key="chat_model_select").set_value("LSTM")
+        at.radio(key="chat_model_select").set_value("LSTM 2.0")
         at.button(key="chat_send_btn").click().run()
         self.assertFalse(at.exception)
         self.assertEqual(len(at.session_state["convo_messages"]), 1)
-        self.assertEqual(at.session_state["convo_messages"][0]["model_name"], "LSTM")
+        self.assertEqual(at.session_state["convo_messages"][0]["model_version"], "LSTM 2.0")
 
-        # Turn 2 with Enhanced GRU preserves multi-turn context & offers transcript download
+        # Turn 2 with GRU 2.0
         at.text_area(key="chat_input_text").set_value("Tell me a short fact about oceans.")
-        at.radio(key="chat_model_select").set_value("GRU")
+        at.radio(key="chat_model_select").set_value("GRU 2.0")
         at.button(key="chat_send_btn").click().run()
         self.assertFalse(at.exception)
         self.assertEqual(len(at.session_state["convo_messages"]), 2)
-        self.assertEqual(at.session_state["convo_messages"][1]["model_name"], "GRU")
+        self.assertEqual(at.session_state["convo_messages"][1]["model_version"], "GRU 2.0")
         self.assertTrue(any("transcript" in btn.label.lower() for btn in at.get("download_button")))
 
-        # Unsupported character in chat blocks Send gracefully without altering message
+        # Unsupported character in chat blocks Send cleanly
         at.text_area(key="chat_input_text").set_value("Hello \u2603").run()
         self.assertTrue(any("Unsupported character" in err.value for err in at.error))
         self.assertTrue(at.button(key="chat_send_btn").disabled)
