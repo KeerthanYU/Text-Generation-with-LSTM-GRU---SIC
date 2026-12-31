@@ -9,7 +9,10 @@ and provides strict numerical verification prior to continued training.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
+import platform
+import shutil
 import time
 from typing import Any
 
@@ -21,6 +24,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 MODELS_DIR = PROJECT_ROOT / "models"
 ORIG_DATA_DIR = PROJECT_ROOT / "data" / "processed"
 ENHANCED_DATA_DIR = PROJECT_ROOT / "data" / "processed_enhanced"
+ENHANCED_RESULTS_DIR = PROJECT_ROOT / "results_enhanced"
 
 ENHANCED_SEQUENCE_LENGTH = 160
 EMBEDDING_DIM = 128
@@ -44,6 +48,35 @@ ENHANCED_HISTORY_PATHS: dict[str, Path] = {
 }
 
 ENHANCED_CONFIG_PATH = MODELS_DIR / "enhanced_config.json"
+
+
+def detect_hardware_info() -> dict[str, Any]:
+    """Detect runtime CPU/GPU hardware and TensorFlow/Keras versions without fabrication."""
+    gpus = tf.config.list_physical_devices("GPU")
+    gpu_details: list[dict[str, Any]] = []
+    for dev in gpus:
+        info: dict[str, Any] = {"name": getattr(dev, "name", str(dev)), "device_type": "GPU"}
+        try:
+            details = tf.config.experimental.get_device_details(dev)
+            if isinstance(details, dict):
+                info.update({str(k): str(v) for k, v in details.items()})
+        except Exception:
+            pass
+        gpu_details.append(info)
+
+    return {
+        "platform": platform.platform(),
+        "python_version": platform.python_version(),
+        "tensorflow_version": tf.__version__,
+        "keras_version": getattr(tf.keras, "__version__", "unknown"),
+        "cpu_count": os.cpu_count(),
+        "gpu_available": len(gpus) > 0,
+        "gpu_count": len(gpus),
+        "gpus": gpu_details,
+        "accelerator_summary": (
+            gpu_details[0].get("device_name", gpu_details[0]["name"]) if gpu_details else "CPU only"
+        ),
+    }
 
 
 def _load_vocab(path: Path) -> dict[str, int]:
@@ -317,10 +350,14 @@ def make_tf_dataset(
     total = int(len(x_arr)) if max_samples is None else min(int(max_samples), int(len(x_arr)))
     seq_len = int(x_arr.shape[1])
 
+    gen_calls = [0]
+
     def _batch_gen() -> Any:
+        call_seed = seed + gen_calls[0]
+        gen_calls[0] += 1
         indices = np.arange(total, dtype=np.int64)
         if shuffle:
-            np.random.default_rng(seed).shuffle(indices)
+            np.random.default_rng(call_seed).shuffle(indices)
         for start in range(0, total, batch_size):
             batch_idx = indices[start : start + batch_size]
             yield np.asarray(x_arr[batch_idx], dtype=np.int32), np.asarray(y_arr[batch_idx], dtype=np.int32)
@@ -332,106 +369,422 @@ def make_tf_dataset(
     return tf.data.Dataset.from_generator(_batch_gen, output_signature=sig).prefetch(tf.data.AUTOTUNE)
 
 
+def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
+    """Write JSON atomically via temporary file to prevent corruption on interruption."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.with_suffix(path.suffix + ".tmp")
+    with open(tmp_path, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, indent=2)
+    os.replace(tmp_path, path)
+
+
+def _sync_files_to_backup(paths: list[Path], backup_dir: Path | None) -> None:
+    """Mirror latest checkpoints/states into optional backup directory (e.g., Google Drive)."""
+    if backup_dir is None:
+        return
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    for src in paths:
+        if src.is_file():
+            shutil.copy2(src, backup_dir / src.name)
+
+
+def _close_memmap_splits(splits: dict[str, tuple[np.ndarray, np.ndarray]]) -> None:
+    """Release memory-mapped array handles cleanly (important on Windows temp directories)."""
+    for x_arr, y_arr in splits.values():
+        for arr in (x_arr, y_arr):
+            mmap_obj = getattr(arr, "_mmap", None)
+            if mmap_obj is not None:
+                mmap_obj.close()
+
+
+class _EpochRecoveryCallback(tf.keras.callbacks.Callback):
+    """Per-epoch recovery callback saving latest optimizer state and global-best model."""
+
+    def __init__(
+        self,
+        *,
+        out_model_path: Path,
+        out_history_path: Path,
+        resume_model_path: Path,
+        resume_state_path: Path,
+        state: dict[str, Any],
+        phase: str,
+        drive_backup_dir: Path | None = None,
+    ) -> None:
+        super().__init__()
+        self.out_model_path = out_model_path
+        self.out_history_path = out_history_path
+        self.resume_model_path = resume_model_path
+        self.resume_state_path = resume_state_path
+        self.state = state
+        self.phase = phase
+        self.drive_backup_dir = drive_backup_dir
+        self._epoch_t0 = time.perf_counter()
+
+    def on_epoch_begin(self, epoch: int, logs: dict[str, Any] | None = None) -> None:
+        self._epoch_t0 = time.perf_counter()
+
+    def on_epoch_end(self, epoch: int, logs: dict[str, Any] | None = None) -> None:
+        logs = logs or {}
+        hist = self.state["history"]
+        for metric_key in ("loss", "accuracy", "val_loss", "val_accuracy"):
+            if metric_key in logs:
+                hist[metric_key].append(float(logs[metric_key]))
+
+        lr_val: float | None = None
+        if getattr(self.model, "optimizer", None) is not None:
+            try:
+                lr_attr = self.model.optimizer.learning_rate
+                lr_val = float(lr_attr.numpy() if hasattr(lr_attr, "numpy") else lr_attr)
+            except Exception:
+                lr_val = None
+        if lr_val is not None:
+            hist.setdefault("lr", []).append(lr_val)
+
+        self.state["completed_epochs"] = int(epoch) + 1
+        self.state["phase"] = self.phase
+        self.state["training_time_seconds"] = round(
+            float(self.state.get("training_time_seconds", 0.0)) + (time.perf_counter() - self._epoch_t0),
+            2,
+        )
+        self.state["epochs_completed"] = len(hist["loss"])
+
+        val_loss = float(logs["val_loss"]) if "val_loss" in logs else float(logs.get("loss", float("inf")))
+        prev_best = self.state.get("best_val_loss")
+        if prev_best is None or val_loss < float(prev_best):
+            self.state["best_val_loss"] = val_loss
+            self.state["best_epoch"] = self.state["completed_epochs"]
+            self.out_model_path.parent.mkdir(parents=True, exist_ok=True)
+            self.model.save(self.out_model_path)
+
+        self.resume_model_path.parent.mkdir(parents=True, exist_ok=True)
+        self.model.save(self.resume_model_path)
+        _atomic_write_json(self.resume_state_path, self.state)
+        _atomic_write_json(self.out_history_path, self.state)
+        _sync_files_to_backup(
+            [self.out_model_path, self.out_history_path, self.resume_model_path, self.resume_state_path],
+            self.drive_backup_dir,
+        )
+
+
+def verify_reloaded_checkpoint(
+    model_path: Path,
+    vocab_size: int,
+    sequence_length: int,
+    char_to_id: dict[str, int],
+    id_to_char: dict[int, str],
+    sample_prompt: str = "USER: Hello, how are you?\nASSISTANT:",
+    sample_gen_chars: int = 40,
+) -> dict[str, Any]:
+    """Reload saved checkpoint cleanly and verify shapes, finite logits, and short sampling."""
+    reloaded = tf.keras.models.load_model(model_path, compile=False)
+    if tuple(reloaded.input_shape) != (None, sequence_length):
+        raise AssertionError(
+            f"Reloaded {model_path.name} expected input_shape (None, {sequence_length}), got {reloaded.input_shape}"
+        )
+    if tuple(reloaded.output_shape) != (None, sequence_length, vocab_size):
+        raise AssertionError(
+            f"Reloaded {model_path.name} expected output_shape (None, {sequence_length}, {vocab_size}), got {reloaded.output_shape}"
+        )
+
+    padded = (" " * max(0, sequence_length - len(sample_prompt)) + sample_prompt)[-sequence_length:]
+    window = [char_to_id[ch] for ch in padded]
+    logits = reloaded(np.array([window], dtype=np.int32), training=False).numpy()
+    if not np.all(np.isfinite(logits)):
+        raise AssertionError(f"Non-finite logits returned by reloaded checkpoint {model_path.name}.")
+
+    generated_chars: list[str] = []
+    cur_window = list(window)
+    for _ in range(sample_gen_chars):
+        step_logits = reloaded(np.array([cur_window], dtype=np.int32), training=False)[0, -1, :].numpy()
+        next_id = int(tf.random.categorical(tf.expand_dims(step_logits / 0.8, 0), num_samples=1)[0, 0].numpy())
+        generated_chars.append(id_to_char[next_id])
+        cur_window = cur_window[1:] + [next_id]
+
+    return {
+        "model_path": str(model_path),
+        "input_shape": list(reloaded.input_shape),
+        "output_shape": list(reloaded.output_shape),
+        "total_parameters": int(reloaded.count_params()),
+        "logits_finite": True,
+        "sample_prompt": sample_prompt,
+        "sample_continuation": "".join(generated_chars),
+    }
+
+
+def plot_training_histories(
+    history_files: dict[str, Path],
+    output_path: Path = ENHANCED_RESULTS_DIR / "enhanced_training_curves.png",
+) -> Path:
+    """Plot actual training & validation loss and accuracy curves for enhanced LSTM & GRU."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    colors = {"LSTM": "#0B57D0", "GRU": "#0F766E"}
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
+
+    for model_name, h_path in history_files.items():
+        if not h_path.is_file():
+            continue
+        with open(h_path, "r", encoding="utf-8") as fh:
+            payload = json.load(fh)
+        hist = payload.get("history", {})
+        epochs = list(range(1, len(hist.get("loss", [])) + 1))
+        if not epochs:
+            continue
+        c = colors.get(model_name, "#1F1F1F")
+        axes[0].plot(epochs, hist["loss"], color=c, linestyle="-", label=f"{model_name} Train")
+        if "val_loss" in hist and hist["val_loss"]:
+            axes[0].plot(epochs, hist["val_loss"], color=c, linestyle="--", marker="o", markersize=3, label=f"{model_name} Val")
+        if "accuracy" in hist and hist["accuracy"]:
+            axes[1].plot(epochs, hist["accuracy"], color=c, linestyle="-", label=f"{model_name} Train")
+        if "val_accuracy" in hist and hist["val_accuracy"]:
+            axes[1].plot(epochs, hist["val_accuracy"], color=c, linestyle="--", marker="o", markersize=3, label=f"{model_name} Val")
+
+    axes[0].set_title("Continued Training Loss (LSTM vs GRU)")
+    axes[0].set_xlabel("Epoch")
+    axes[0].set_ylabel("Sparse Categorical Cross-Entropy")
+    axes[0].grid(alpha=0.25)
+    axes[0].legend()
+
+    axes[1].set_title("Continued Training Accuracy (LSTM vs GRU)")
+    axes[1].set_xlabel("Epoch")
+    axes[1].set_ylabel("Accuracy")
+    axes[1].grid(alpha=0.25)
+    axes[1].legend()
+
+    fig.tight_layout()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_path, dpi=150)
+    plt.close(fig)
+    return output_path
+
+
 def train_enhanced_model(
     model_type: str,
     *,
     data_dir: Path = ENHANCED_DATA_DIR,
+    models_dir: Path = MODELS_DIR,
+    checkpoint_dir: Path | None = None,
+    drive_backup_dir: Path | None = None,
     epochs: int = 12,
     batch_size: int = DEFAULT_BATCH_SIZE,
     learning_rate: float = DEFAULT_LEARNING_RATE,
-    freeze_recurrent_epochs: int = 0,
+    freeze_recurrent_epochs: int = 1,
+    steps_per_epoch: int | None = None,
+    validation_steps: int | None = None,
     max_train_samples: int | None = None,
     max_val_samples: int | None = None,
+    resume_from_checkpoint: bool = True,
     seed: int = 42,
     save_artifacts: bool = True,
 ) -> dict[str, Any]:
-    """Run continued training on prepared enhanced memmaps, saving artifacts separately."""
+    """Run continued training with checkpoint recovery, keeping original checkpoints untouched."""
     upper = model_type.strip().upper()
     rnn_name = _recurrent_layer_name(upper)
+    hardware = detect_hardware_info()
 
     orig_c2i = _load_vocab(ORIG_DATA_DIR / "char_to_id.json")
     enh_c2i = _load_vocab(data_dir / "char_to_id.json")
+    with open(data_dir / "id_to_char.json", "r", encoding="utf-8") as fh:
+        enh_i2c = {int(k): str(v) for k, v in json.load(fh).items()}
+
+    out_model_path = models_dir / f"{upper.lower()}_enhanced.keras"
+    out_history_path = models_dir / f"{upper.lower()}_enhanced_history.json"
+    ckpt_dir = checkpoint_dir or (models_dir / "checkpoints")
+    resume_model_path = ckpt_dir / f"{upper.lower()}_resume.keras"
+    resume_state_path = ckpt_dir / f"{upper.lower()}_resume_state.json"
 
     splits = load_memmap_datasets(data_dir)
-    seq_len = int(splits["train"][0].shape[1])
-    base_model = tf.keras.models.load_model(ORIGINAL_MODEL_PATHS[upper], compile=False)
-    enh_model = build_enhanced_model(upper, vocab_size=len(enh_c2i), sequence_length=seq_len)
-    transfer_pretrained_weights(
-        baseline_model=base_model,
-        enhanced_model=enh_model,
-        orig_char_to_id=orig_c2i,
-        enh_char_to_id=enh_c2i,
-        model_type=upper,
-        seed=seed,
-    )
-    transfer_check = verify_weight_transfer(
-        model_type=upper,
-        baseline_model=base_model,
-        enhanced_model=enh_model,
-        orig_char_to_id=orig_c2i,
-        enh_char_to_id=enh_c2i,
-    )
-
-    train_ds = make_tf_dataset(*splits["train"], batch_size=batch_size, shuffle=True, seed=seed, max_samples=max_train_samples)
-    val_ds = make_tf_dataset(*splits["val"], batch_size=batch_size, shuffle=False, max_samples=max_val_samples)
-
-    combined_history: dict[str, list[float]] = {"loss": [], "accuracy": [], "val_loss": [], "val_accuracy": []}
-    t0 = time.perf_counter()
-
-    if freeze_recurrent_epochs > 0:
-        enh_model.get_layer(rnn_name).trainable = False
-        compile_enhanced_model(enh_model, learning_rate=learning_rate * 2.0)
-        warmup_hist = enh_model.fit(train_ds, validation_data=val_ds, epochs=freeze_recurrent_epochs, verbose=1)
-        for k in combined_history:
-            combined_history[k].extend([float(v) for v in warmup_hist.history.get(k, [])])
-        enh_model.get_layer(rnn_name).trainable = True
-
-    remaining_epochs = max(1, epochs - freeze_recurrent_epochs)
-    compile_enhanced_model(enh_model, learning_rate=learning_rate)
-
-    callbacks: list[tf.keras.callbacks.Callback] = [
-        tf.keras.callbacks.EarlyStopping(monitor="val_loss", patience=3, restore_best_weights=True),
-        tf.keras.callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=2, min_lr=1e-5),
-    ]
-    if save_artifacts:
-        MODELS_DIR.mkdir(parents=True, exist_ok=True)
-        callbacks.insert(
-            0,
-            tf.keras.callbacks.ModelCheckpoint(
-                filepath=str(ENHANCED_MODEL_PATHS[upper]),
-                monitor="val_loss",
-                save_best_only=True,
-            ),
+    try:
+        seq_len = int(splits["train"][0].shape[1])
+        train_ds = make_tf_dataset(
+            *splits["train"], batch_size=batch_size, shuffle=True, seed=seed, max_samples=max_train_samples
+        )
+        val_ds = make_tf_dataset(
+            *splits["val"], batch_size=batch_size, shuffle=False, max_samples=max_val_samples
         )
 
-    main_hist = enh_model.fit(train_ds, validation_data=val_ds, epochs=remaining_epochs, callbacks=callbacks, verbose=1)
-    for k in combined_history:
-        combined_history[k].extend([float(v) for v in main_hist.history.get(k, [])])
+        # Optionally recover prior progress from resume checkpoint or Google Drive backup.
+        if resume_from_checkpoint and not resume_state_path.is_file() and drive_backup_dir is not None:
+            for fname in (resume_state_path.name, resume_model_path.name, out_model_path.name, out_history_path.name):
+                src = drive_backup_dir / fname
+                if src.is_file():
+                    dst = (ckpt_dir if "resume" in fname else models_dir) / fname
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(src, dst)
 
-    elapsed_sec = time.perf_counter() - t0
-    if save_artifacts:
-        if not ENHANCED_MODEL_PATHS[upper].exists():
-            enh_model.save(ENHANCED_MODEL_PATHS[upper])
-        payload = {
-            "model_type": upper,
-            "epochs_completed": len(combined_history["loss"]),
-            "training_time_seconds": round(elapsed_sec, 2),
-            "learning_rate": learning_rate,
-            "batch_size": batch_size,
-            "sequence_length": seq_len,
-            "vocab_size": len(enh_c2i),
-            "history": combined_history,
-            "transfer_verification": transfer_check,
-        }
-        with open(ENHANCED_HISTORY_PATHS[upper], "w", encoding="utf-8") as fh:
-            json.dump(payload, fh, indent=2)
+        if resume_from_checkpoint and resume_model_path.is_file() and resume_state_path.is_file():
+            with open(resume_state_path, "r", encoding="utf-8") as fh:
+                state = json.load(fh)
+            resumed_completed = int(state.get("completed_epochs", 0))
+            if state.get("early_stopped") or resumed_completed >= epochs:
+                reloaded_check = verify_reloaded_checkpoint(
+                    out_model_path if out_model_path.is_file() else resume_model_path,
+                    vocab_size=len(enh_c2i),
+                    sequence_length=seq_len,
+                    char_to_id=enh_c2i,
+                    id_to_char=enh_i2c,
+                )
+                state["finished"] = True
+                state["resumed_from_checkpoint"] = True
+                state["reload_verification"] = reloaded_check
+                return state
 
-    return {
-        "model_type": upper,
-        "elapsed_seconds": round(elapsed_sec, 2),
-        "history": combined_history,
-        "transfer_verification": transfer_check,
-    }
+            enh_model = tf.keras.models.load_model(resume_model_path, compile=True)
+            transfer_check = state.get("transfer_verification", {})
+            state["finished"] = False
+            state["target_epochs"] = int(epochs)
+            state["resumed_from_checkpoint"] = True
+            state["hardware"] = hardware
+        else:
+            base_model = tf.keras.models.load_model(ORIGINAL_MODEL_PATHS[upper], compile=False)
+            enh_model = build_enhanced_model(upper, vocab_size=len(enh_c2i), sequence_length=seq_len)
+            transfer_pretrained_weights(
+                baseline_model=base_model,
+                enhanced_model=enh_model,
+                orig_char_to_id=orig_c2i,
+                enh_char_to_id=enh_c2i,
+                model_type=upper,
+                seed=seed,
+            )
+            transfer_check = verify_weight_transfer(
+                model_type=upper,
+                baseline_model=base_model,
+                enhanced_model=enh_model,
+                orig_char_to_id=orig_c2i,
+                enh_char_to_id=enh_c2i,
+            )
+            state = {
+                "model_type": upper,
+                "finished": False,
+                "early_stopped": False,
+                "resumed_from_checkpoint": False,
+                "completed_epochs": 0,
+                "epochs_completed": 0,
+                "target_epochs": int(epochs),
+                "best_epoch": None,
+                "best_val_loss": None,
+                "training_time_seconds": 0.0,
+                "phase": "warmup" if freeze_recurrent_epochs > 0 else "main",
+                "hyperparameters": {
+                    "epochs": int(epochs),
+                    "batch_size": int(batch_size),
+                    "learning_rate": float(learning_rate),
+                    "freeze_recurrent_epochs": int(freeze_recurrent_epochs),
+                    "sequence_length": seq_len,
+                    "vocab_size": len(enh_c2i),
+                    "seed": int(seed),
+                    "steps_per_epoch": steps_per_epoch,
+                    "validation_steps": validation_steps,
+                    "max_train_samples": max_train_samples,
+                    "max_val_samples": max_val_samples,
+                },
+                "hardware": hardware,
+                "history": {"loss": [], "accuracy": [], "val_loss": [], "val_accuracy": [], "lr": []},
+                "transfer_verification": transfer_check,
+            }
+
+        fit_kwargs: dict[str, Any] = {}
+        if steps_per_epoch is not None:
+            fit_kwargs["steps_per_epoch"] = int(steps_per_epoch)
+        if validation_steps is not None:
+            fit_kwargs["validation_steps"] = int(validation_steps)
+
+        # Phase A: optional head/embedding warm-up while keeping pretrained recurrent dynamics frozen.
+        cur_epoch = int(state["completed_epochs"])
+        if freeze_recurrent_epochs > 0 and cur_epoch < freeze_recurrent_epochs:
+            enh_model.get_layer(rnn_name).trainable = False
+            compile_enhanced_model(enh_model, learning_rate=learning_rate * 2.0)
+            warmup_callbacks: list[tf.keras.callbacks.Callback] = []
+            if save_artifacts:
+                warmup_callbacks.append(
+                    _EpochRecoveryCallback(
+                        out_model_path=out_model_path,
+                        out_history_path=out_history_path,
+                        resume_model_path=resume_model_path,
+                        resume_state_path=resume_state_path,
+                        state=state,
+                        phase="warmup",
+                        drive_backup_dir=drive_backup_dir,
+                    )
+                )
+            enh_model.fit(
+                train_ds,
+                validation_data=val_ds,
+                epochs=freeze_recurrent_epochs,
+                initial_epoch=cur_epoch,
+                shuffle=False,
+                callbacks=warmup_callbacks,
+                verbose=1,
+                **fit_kwargs,
+            )
+            cur_epoch = int(state["completed_epochs"]) if save_artifacts else freeze_recurrent_epochs
+
+        # Phase B: end-to-end continued training with EarlyStopping & ReduceLROnPlateau.
+        if cur_epoch < epochs:
+            was_warmup = (not state.get("resumed_from_checkpoint")) or (state.get("phase") == "warmup") or (not save_artifacts)
+            enh_model.get_layer(rnn_name).trainable = True
+            if was_warmup:
+                compile_enhanced_model(enh_model, learning_rate=learning_rate)
+
+            early_stop = tf.keras.callbacks.EarlyStopping(
+                monitor="val_loss", patience=3, restore_best_weights=True
+            )
+            reduce_lr = tf.keras.callbacks.ReduceLROnPlateau(
+                monitor="val_loss", factor=0.5, patience=2, min_lr=1e-5
+            )
+            main_callbacks: list[tf.keras.callbacks.Callback] = [reduce_lr]
+            if save_artifacts:
+                main_callbacks.append(
+                    _EpochRecoveryCallback(
+                        out_model_path=out_model_path,
+                        out_history_path=out_history_path,
+                        resume_model_path=resume_model_path,
+                        resume_state_path=resume_state_path,
+                        state=state,
+                        phase="main",
+                        drive_backup_dir=drive_backup_dir,
+                    )
+                )
+            main_callbacks.append(early_stop)
+
+            enh_model.fit(
+                train_ds,
+                validation_data=val_ds,
+                epochs=epochs,
+                initial_epoch=cur_epoch,
+                shuffle=False,
+                callbacks=main_callbacks,
+                verbose=1,
+                **fit_kwargs,
+            )
+            state["early_stopped"] = bool(early_stop.stopped_epoch > 0)
+
+        state["finished"] = True
+        if save_artifacts:
+            if not out_model_path.is_file():
+                out_model_path.parent.mkdir(parents=True, exist_ok=True)
+                enh_model.save(out_model_path)
+            reload_check = verify_reloaded_checkpoint(
+                out_model_path,
+                vocab_size=len(enh_c2i),
+                sequence_length=seq_len,
+                char_to_id=enh_c2i,
+                id_to_char=enh_i2c,
+            )
+            state["reload_verification"] = reload_check
+            _atomic_write_json(resume_state_path, state)
+            _atomic_write_json(out_history_path, state)
+            _sync_files_to_backup(
+                [out_model_path, out_history_path, resume_model_path, resume_state_path],
+                drive_backup_dir,
+            )
+        return state
+    finally:
+        _close_memmap_splits(splits)
 
 
 if __name__ == "__main__":

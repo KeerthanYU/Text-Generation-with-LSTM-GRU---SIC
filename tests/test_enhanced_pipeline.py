@@ -17,9 +17,12 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from src.continued_training import (  # noqa: E402
     ENHANCED_SEQUENCE_LENGTH,
+    MODELS_DIR,
     ORIG_DATA_DIR,
     ORIGINAL_MODEL_PATHS,
+    plot_training_histories,
     prepare_and_verify_enhanced_models,
+    train_enhanced_model,
 )
 from src.data_loader import (  # noqa: E402
     ENHANCED_CHAR_TO_ID_PATH,
@@ -157,6 +160,103 @@ class TestWeightTransferCompatibility(unittest.TestCase):
             self.assertEqual(res["dense_shared_b_max_abs_diff"], 0.0)
             self.assertTrue(res["pretrain_logit_slice_allclose"])
             self.assertTrue(res["enhanced_160_logits_finite"])
+
+
+class TestStage2TrainingSmokeAndRecovery(unittest.TestCase):
+    """Run small local CPU smoke training in temp dirs and verify checkpoint recovery."""
+
+    def test_colab_notebook_schema_is_valid(self) -> None:
+        import nbformat
+
+        nb_path = PROJECT_ROOT / "notebooks" / "06_enhanced_continued_training.ipynb"
+        self.assertTrue(nb_path.is_file())
+        nb = nbformat.read(nb_path, as_version=4)
+        nbformat.validate(nb)
+        self.assertEqual(len(nb.cells), 19)
+
+    def test_local_cpu_smoke_training_and_resume_in_tempdir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_root = Path(tmpdir)
+            tmp_models = tmp_root / "models"
+            tmp_ckpt = tmp_root / "checkpoints"
+            tmp_drive = tmp_root / "drive_backup"
+            tmp_results = tmp_root / "results"
+
+            # 1) LSTM: 1 epoch x 20 batches (640 samples, batch_size=32)
+            lstm_state = train_enhanced_model(
+                "LSTM",
+                models_dir=tmp_models,
+                checkpoint_dir=tmp_ckpt,
+                drive_backup_dir=tmp_drive,
+                epochs=1,
+                batch_size=32,
+                freeze_recurrent_epochs=0,
+                max_train_samples=640,
+                max_val_samples=128,
+                resume_from_checkpoint=False,
+                seed=42,
+                save_artifacts=True,
+            )
+            self.assertTrue(lstm_state["finished"])
+            self.assertEqual(lstm_state["epochs_completed"], 1)
+            self.assertEqual(len(lstm_state["history"]["loss"]), 1)
+            self.assertEqual(len(lstm_state["history"]["val_loss"]), 1)
+            self.assertTrue((tmp_models / "lstm_enhanced.keras").is_file())
+            self.assertTrue((tmp_models / "lstm_enhanced_history.json").is_file())
+            self.assertTrue((tmp_drive / "lstm_enhanced.keras").is_file())
+            self.assertTrue(lstm_state["reload_verification"]["logits_finite"])
+
+            # 2) GRU: Interrupted after warmup epoch 1 (10 batches), then resumed to epoch 2 (+10 batches = 20 total)
+            gru_part1 = train_enhanced_model(
+                "GRU",
+                models_dir=tmp_models,
+                checkpoint_dir=tmp_ckpt,
+                drive_backup_dir=tmp_drive,
+                epochs=1,
+                batch_size=32,
+                freeze_recurrent_epochs=1,
+                max_train_samples=320,
+                max_val_samples=128,
+                resume_from_checkpoint=False,
+                seed=42,
+                save_artifacts=True,
+            )
+            self.assertEqual(gru_part1["epochs_completed"], 1)
+            self.assertTrue((tmp_ckpt / "gru_resume.keras").is_file())
+
+            gru_part2 = train_enhanced_model(
+                "GRU",
+                models_dir=tmp_models,
+                checkpoint_dir=tmp_ckpt,
+                drive_backup_dir=tmp_drive,
+                epochs=2,
+                batch_size=32,
+                freeze_recurrent_epochs=1,
+                max_train_samples=320,
+                max_val_samples=128,
+                resume_from_checkpoint=True,
+                seed=42,
+                save_artifacts=True,
+            )
+            self.assertTrue(gru_part2["resumed_from_checkpoint"])
+            self.assertTrue(gru_part2["finished"])
+            self.assertEqual(gru_part2["epochs_completed"], 2)
+            self.assertEqual(len(gru_part2["history"]["loss"]), 2)
+            self.assertEqual(len(gru_part2["history"]["val_loss"]), 2)
+            self.assertTrue(gru_part2["reload_verification"]["logits_finite"])
+
+            curves_png = plot_training_histories(
+                {
+                    "LSTM": tmp_models / "lstm_enhanced_history.json",
+                    "GRU": tmp_models / "gru_enhanced_history.json",
+                },
+                output_path=tmp_results / "smoke_curves.png",
+            )
+            self.assertTrue(curves_png.is_file() and curves_png.stat().st_size > 1000)
+
+        # Repo models/ directory must stay free of smoke outputs and untouched on original files.
+        self.assertFalse((MODELS_DIR / "lstm_enhanced.keras").exists())
+        self.assertFalse((MODELS_DIR / "gru_enhanced.keras").exists())
 
 
 if __name__ == "__main__":
