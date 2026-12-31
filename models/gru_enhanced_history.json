@@ -1,0 +1,162 @@
+{
+  "model_type": "GRU",
+  "finished": true,
+  "early_stopped": true,
+  "resumed_from_checkpoint": false,
+  "completed_epochs": 10,
+  "epochs_completed": 10,
+  "target_epochs": 12,
+  "best_epoch": 7,
+  "best_val_loss": 1.5701884031295776,
+  "training_time_seconds": 1206.22,
+  "phase": "main",
+  "hyperparameters": {
+    "epochs": 12,
+    "batch_size": 128,
+    "learning_rate": 0.0003,
+    "freeze_recurrent_epochs": 1,
+    "sequence_length": 160,
+    "vocab_size": 96,
+    "seed": 42,
+    "steps_per_epoch": null,
+    "validation_steps": null,
+    "max_train_samples": null,
+    "max_val_samples": null
+  },
+  "hardware": {
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "python_version": "3.13.18",
+    "tensorflow_version": "2.22.0",
+    "keras_version": "3.15.1",
+    "cpu_count": 2,
+    "gpu_available": true,
+    "gpu_count": 1,
+    "gpus": [
+      {
+        "name": "/physical_device:GPU:0",
+        "device_type": "GPU",
+        "compute_capability": "(7, 5)",
+        "device_name": "Tesla T4"
+      }
+    ],
+    "accelerator_summary": "Tesla T4"
+  },
+  "history": {
+    "loss": [
+      1.7835588455200195,
+      1.6057312488555908,
+      1.5301493406295776,
+      1.502381682395935,
+      1.4864751100540161,
+      1.4758518934249878,
+      1.4681276082992554,
+      1.4624074697494507,
+      1.458225131034851,
+      1.4530094861984253
+    ],
+    "accuracy": [
+      0.4963811933994293,
+      0.5396809577941895,
+      0.5587654709815979,
+      0.5655048489570618,
+      0.5694270133972168,
+      0.572167158126831,
+      0.5741625428199768,
+      0.5755853652954102,
+      0.5765609741210938,
+      0.5779492259025574
+    ],
+    "val_loss": [
+      1.7596614360809326,
+      1.6036826372146606,
+      1.5830485820770264,
+      1.575455904006958,
+      1.5733163356781006,
+      1.5715256929397583,
+      1.5701884031295776,
+      1.5709781646728516,
+      1.5717666149139404,
+      1.5703431367874146
+    ],
+    "val_accuracy": [
+      0.49868595600128174,
+      0.5412998199462891,
+      0.5475478172302246,
+      0.5498937964439392,
+      0.5512068271636963,
+      0.5518743395805359,
+      0.5519468188285828,
+      0.5521990060806274,
+      0.5517365336418152,
+      0.5521982312202454
+    ],
+    "lr": [
+      0.0006000000284984708,
+      0.0003000000142492354,
+      0.0003000000142492354,
+      0.0003000000142492354,
+      0.0003000000142492354,
+      0.0003000000142492354,
+      0.0003000000142492354,
+      0.0003000000142492354,
+      0.0001500000071246177,
+      0.0001500000071246177
+    ]
+  },
+  "transfer_verification": {
+    "model_type": "GRU",
+    "baseline_params": 115777,
+    "enhanced_params": 123744,
+    "baseline_input_shape": [
+      null,
+      100
+    ],
+    "enhanced_input_shape": [
+      null,
+      160
+    ],
+    "baseline_output_shape": [
+      null,
+      100,
+      65
+    ],
+    "enhanced_output_shape": [
+      null,
+      160,
+      96
+    ],
+    "preserved_ids_0_to_64": true,
+    "recurrent_weights_identical": true,
+    "recurrent_max_abs_diff": 0.0,
+    "embedding_shared_rows_identical": true,
+    "embedding_shared_max_abs_diff": 0.0,
+    "dense_shared_cols_identical": true,
+    "dense_shared_bias_identical": true,
+    "dense_shared_w_max_abs_diff": 0.0,
+    "dense_shared_b_max_abs_diff": 0.0,
+    "pretrain_logit_slice_allclose": true,
+    "pretrain_logit_slice_max_abs_diff": 0.0,
+    "enhanced_160_forward_shape": [
+      1,
+      160,
+      96
+    ],
+    "enhanced_160_logits_finite": true
+  },
+  "reload_verification": {
+    "model_path": "/content/Text-Generation-with-LSTM-GRU---SIC/models/gru_enhanced.keras",
+    "input_shape": [
+      null,
+      160
+    ],
+    "output_shape": [
+      null,
+      160,
+      96
+    ],
+    "total_parameters": 123744,
+    "logits_finite": true,
+    "sample_prompt": "USER: Hello, how are you?\nASSISTANT:",
+    "sample_continuation": " The late, look way? Bequee wrong is tob"
+  }
+}
