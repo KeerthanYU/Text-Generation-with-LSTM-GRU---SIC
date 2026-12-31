@@ -508,6 +508,133 @@ class TestModelVersioningIsolation(unittest.TestCase):
             dl_txt = h.format_generation_download_txt(res)
             self.assertIn(f"Model: {ver} ({spec.checkpoint_name})", dl_txt)
 
+    def test_mixed_version_independent_validation_and_skip_reporting(self) -> None:
+        from app import ui_helpers as h
+
+        # 1. Prompt supported by all four models proceeds for every version.
+        prompt_all = "To be, or not to be"
+        res_all = h.validate_prompt_per_model_version(
+            prompt_all,
+            list(h.ALL_MODEL_VERSIONS),
+            use_streamlit_cache=False,
+        )
+        self.assertTrue(res_all.all_valid)
+        self.assertTrue(res_all.has_any_valid)
+        self.assertEqual(res_all.eligible_versions, list(h.ALL_MODEL_VERSIONS))
+        self.assertEqual(res_all.skipped_models, [])
+        self.assertEqual(res_all.normalized_prompt, prompt_all)
+
+        batch_all = h.run_generation_batch_for_versions(
+            version_labels=list(h.ALL_MODEL_VERSIONS),
+            prompt_text=prompt_all,
+            num_chars=50,
+            temperature=0.8,
+            random_seed=42,
+            use_seed=True,
+            use_streamlit_cache=False,
+        )
+        self.assertEqual(batch_all["versions"], list(h.ALL_MODEL_VERSIONS))
+        self.assertEqual(batch_all["skipped"], [])
+        self.assertEqual(set(batch_all["outputs"].keys()), set(h.ALL_MODEL_VERSIONS))
+        for ver, out in batch_all["outputs"].items():
+            self.assertEqual(out.prompt, prompt_all)
+            self.assertEqual(out.num_chars_generated, 50)
+
+        # 2. Prompt supported only by Version 2.0 skips Version 1.0 without altering the prompt.
+        prompt_v2 = 'In 2026: "AI" (100%)'
+        res_v2 = h.validate_prompt_per_model_version(
+            prompt_v2,
+            list(h.ALL_MODEL_VERSIONS),
+            use_streamlit_cache=False,
+        )
+        self.assertFalse(res_v2.all_valid)
+        self.assertTrue(res_v2.has_any_valid)
+        self.assertEqual(res_v2.eligible_versions, ["LSTM 2.0", "GRU 2.0"])
+        self.assertEqual([s.version_label for s in res_v2.skipped_models], ["LSTM 1.0", "GRU 1.0"])
+        self.assertEqual(res_v2.normalized_prompt, prompt_v2)
+        for skipped in res_v2.skipped_models:
+            self.assertEqual(skipped.vocab_size, 65)
+            for ch in ["2", "0", "6", '"', "(", "1", "%", ")"]:
+                self.assertIn(ch, skipped.unsupported_chars)
+            self.assertIn(skipped.version_label, skipped.reason)
+            self.assertIn("65-char", skipped.reason)
+
+        batch_v2 = h.run_generation_batch_for_versions(
+            version_labels=list(h.ALL_MODEL_VERSIONS),
+            prompt_text=prompt_v2,
+            num_chars=50,
+            temperature=0.8,
+            top_k=10,
+            repetition_penalty=1.15,
+            random_seed=42,
+            use_seed=True,
+            use_streamlit_cache=False,
+        )
+        self.assertEqual(batch_v2["requested_versions"], list(h.ALL_MODEL_VERSIONS))
+        self.assertEqual(batch_v2["versions"], ["LSTM 2.0", "GRU 2.0"])
+        self.assertEqual([s["version_label"] for s in batch_v2["skipped"]], ["LSTM 1.0", "GRU 1.0"])
+        self.assertEqual(set(batch_v2["outputs"].keys()), {"LSTM 2.0", "GRU 2.0"})
+        for out in batch_v2["outputs"].values():
+            # Verify no silent character substitution or removal in prompt.
+            self.assertEqual(out.prompt, prompt_v2)
+            self.assertTrue(out.full_text.startswith(prompt_v2))
+            self.assertEqual(out.num_chars_generated, 50)
+
+        dl_multi = h.format_multi_comparison_download_txt(
+            list(batch_v2["outputs"].values()),
+            skipped_models=batch_v2["skipped"],
+        )
+        self.assertIn("Models Generated: LSTM 2.0, GRU 2.0", dl_multi)
+        self.assertIn("Skipped Models:", dl_multi)
+        self.assertIn("LSTM 1.0", dl_multi)
+        self.assertIn("GRU 1.0", dl_multi)
+
+        # Partial 2-model cross-version mix runs compatible model and skips incompatible one.
+        batch_pair = h.run_generation_batch_for_versions(
+            version_labels=["LSTM 1.0", "LSTM 2.0"],
+            prompt_text="In 2026",
+            num_chars=50,
+            temperature=0.8,
+            random_seed=42,
+            use_seed=True,
+            use_streamlit_cache=False,
+        )
+        self.assertEqual(batch_pair["versions"], ["LSTM 2.0"])
+        self.assertEqual([s["version_label"] for s in batch_pair["skipped"]], ["LSTM 1.0"])
+        self.assertEqual(list(batch_pair["outputs"].keys()), ["LSTM 2.0"])
+        self.assertEqual(batch_pair["outputs"]["LSTM 2.0"].prompt, "In 2026")
+
+        # 3. Prompt unsupported by all models blocks generation completely.
+        bad_prompt = "Hello \u2603"
+        res_bad = h.validate_prompt_per_model_version(
+            bad_prompt,
+            list(h.ALL_MODEL_VERSIONS),
+            use_streamlit_cache=False,
+        )
+        self.assertFalse(res_bad.has_any_valid)
+        self.assertFalse(res_bad.all_valid)
+        self.assertEqual(res_bad.eligible_versions, [])
+        self.assertEqual(len(res_bad.skipped_models), 4)
+        self.assertEqual(res_bad.normalized_prompt, bad_prompt)
+        self.assertIsNotNone(res_bad.summary_error_message)
+        with self.assertRaises(ValueError):
+            h.run_generation_batch_for_versions(
+                version_labels=list(h.ALL_MODEL_VERSIONS),
+                prompt_text=bad_prompt,
+                num_chars=50,
+                use_streamlit_cache=False,
+            )
+
+        # Empty / whitespace-only prompt also blocks all models cleanly.
+        res_empty = h.validate_prompt_per_model_version(
+            "  \n ",
+            list(h.ALL_MODEL_VERSIONS),
+            use_streamlit_cache=False,
+        )
+        self.assertFalse(res_empty.has_any_valid)
+        self.assertEqual(res_empty.eligible_versions, [])
+        self.assertIsNotNone(res_empty.summary_error_message)
+
 
 if __name__ == "__main__":
     unittest.main()

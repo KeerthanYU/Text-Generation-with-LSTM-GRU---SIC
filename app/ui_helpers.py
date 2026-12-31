@@ -262,6 +262,31 @@ CONVERSATIONAL_MODEL_VERSIONS: tuple[str, ...] = ("LSTM 2.0", "GRU 2.0")
 
 
 @dataclass(frozen=True)
+class SkippedModelInfo:
+    """Details explaining why a model version was skipped for a prompt."""
+
+    version_label: str
+    checkpoint_name: str
+    vocab_size: int
+    unsupported_chars: list[str]
+    reason: str
+
+
+@dataclass(frozen=True)
+class MixedPromptValidationResult:
+    """Per-model independent validation outcome without mutating input characters."""
+
+    normalized_prompt: str
+    eligible_versions: list[str]
+    skipped_models: list[SkippedModelInfo]
+    per_model_results: dict[str, Any]
+    has_any_valid: bool
+    all_valid: bool
+    active_sequence_length: int
+    summary_error_message: str | None
+
+
+@dataclass(frozen=True)
 class PromptValidationResult:
     """Validation outcome and sequence window metadata for a user seed prompt."""
 
@@ -973,36 +998,50 @@ def format_comparison_download_txt(
     return format_multi_comparison_download_txt([lstm_result, gru_result])
 
 
-def format_multi_comparison_download_txt(results: list[GenerationResult]) -> str:
-    """Format two or more versioned generation outputs into a plain text export."""
-    if not results:
+def format_multi_comparison_download_txt(
+    results: list[GenerationResult] | dict[str, GenerationResult],
+    skipped_models: list[dict[str, Any]] | None = None,
+) -> str:
+    """Format one or more versioned generation outputs into a plain text export."""
+    results_list = list(results.values()) if isinstance(results, dict) else list(results)
+    if not results_list:
         return ""
-    first = results[0]
+    first = results_list[0]
     seed_label = str(first.random_seed) if first.random_seed is not None else "Not fixed (random)"
     is_two_model_baseline = (
-        len(results) == 2
-        and results[0].model_name == "LSTM"
-        and results[1].model_name == "GRU"
-        and results[0].model_variant == "Original"
-        and results[1].model_variant == "Original"
+        len(results_list) == 2
+        and results_list[0].model_name == "LSTM"
+        and results_list[1].model_name == "GRU"
+        and results_list[0].model_variant == "Original"
+        and results_list[1].model_variant == "Original"
+        and not skipped_models
     )
     lines = [
         "=== LSTM vs GRU Text Generation Comparison ==="
         if is_two_model_baseline
         else "=== Model Version Text Generation Comparison ===",
-        f"Models Compared: {', '.join(r.model_version or r.model_name for r in results)}",
-        f"Prompt: {first.prompt!r}",
-        f"Temperature: {first.temperature}",
-        f"Generation Length: {first.num_chars_requested} characters",
-        f"Random Seed: {seed_label}",
+        f"Models Generated: {', '.join(r.model_version or r.model_name for r in results_list)}",
     ]
-    for res in results:
+    if skipped_models:
+        lines.append(
+            "Skipped Models: "
+            + "; ".join(str(s.get("reason") or s.get("version_label", "")) for s in skipped_models)
+        )
+    lines.extend(
+        [
+            f"Prompt: {first.prompt!r}",
+            f"Temperature: {first.temperature}",
+            f"Generation Length: {first.num_chars_requested} characters",
+            f"Random Seed: {seed_label}",
+        ]
+    )
+    for res in results_list:
         label = res.model_version or res.model_name
         lines.append(
             f"{label} Time: {res.elapsed_seconds:.3f} s ({res.chars_per_second:.1f} chars/s)"
         )
     lines.append("==============================================")
-    for res in results:
+    for res in results_list:
         label = res.model_version or res.model_name
         lines.extend(["", f"--- {label} ({res.checkpoint_name}) Output ---", res.full_text])
     lines.append("")
@@ -1109,47 +1148,193 @@ def cached_load_model_for_version(version_label: str) -> tf.keras.Model:
     return cached_load_enhanced_model(spec.architecture)
 
 
+def validate_prompt_per_model_version(
+    prompt_text: str,
+    version_labels: list[str] | tuple[str, ...],
+    *,
+    use_streamlit_cache: bool = True,
+) -> MixedPromptValidationResult:
+    """Independently validate a prompt against every selected model version's own vocabulary.
+
+    Never strips, replaces, or transforms unsupported characters (aside from \\r\\n -> \\n).
+    Eligible models proceed even if another selected model generation rejects characters.
+    """
+    ordered_versions = [
+        get_model_version_spec(v).version_label
+        for v in dict.fromkeys(version_labels)
+    ]
+    if not ordered_versions:
+        raise ValueError("Select at least one model version.")
+
+    normalized = normalize_prompt(prompt_text) if isinstance(prompt_text, str) else ""
+    eligible_versions: list[str] = []
+    skipped_models: list[SkippedModelInfo] = []
+    per_model_results: dict[str, Any] = {}
+
+    for ver in ordered_versions:
+        spec = get_model_version_spec(ver)
+        if use_streamlit_cache:
+            c2i, _ = cached_load_vocabularies_for_version(ver)
+        else:
+            c2i, _ = load_vocabularies_for_version(ver)
+
+        if spec.generation == "1.0":
+            res = validate_prompt(prompt_text, c2i)
+        else:
+            res = validate_enhanced_prompt(
+                prompt_text,
+                c2i,
+                sequence_length=spec.sequence_length,
+            )
+
+        per_model_results[ver] = res
+        if res.is_valid:
+            eligible_versions.append(ver)
+        else:
+            if res.unsupported_chars:
+                bad = ", ".join(_format_unsupported_char(c) for c in res.unsupported_chars)
+                reason = (
+                    f"{spec.version_label} ({spec.checkpoint_name}, {spec.vocab_size}-char vocab) "
+                    f"skipped — unsupported character(s): {bad}."
+                )
+            else:
+                reason = f"{spec.version_label}: {res.error_message}"
+            skipped_models.append(
+                SkippedModelInfo(
+                    version_label=spec.version_label,
+                    checkpoint_name=spec.checkpoint_name,
+                    vocab_size=spec.vocab_size,
+                    unsupported_chars=list(res.unsupported_chars),
+                    reason=reason,
+                )
+            )
+
+    has_any_valid = len(eligible_versions) > 0
+    all_valid = has_any_valid and len(skipped_models) == 0
+
+    if eligible_versions:
+        active_seq_len = max(get_model_version_spec(v).sequence_length for v in eligible_versions)
+        summary_error_message = None
+    else:
+        active_seq_len = max(get_model_version_spec(v).sequence_length for v in ordered_versions)
+        if len(ordered_versions) == 1:
+            summary_error_message = per_model_results[ordered_versions[0]].error_message
+        elif not isinstance(prompt_text, str) or not normalized or not normalized.strip():
+            summary_error_message = "Prompt cannot be empty or contain only whitespace."
+        else:
+            details = "\n".join(f"- {s.reason}" for s in skipped_models)
+            summary_error_message = (
+                "No selected model supports all characters in this prompt:\n" + details
+            )
+
+    return MixedPromptValidationResult(
+        normalized_prompt=normalized,
+        eligible_versions=eligible_versions,
+        skipped_models=skipped_models,
+        per_model_results=per_model_results,
+        has_any_valid=has_any_valid,
+        all_valid=all_valid,
+        active_sequence_length=active_seq_len,
+        summary_error_message=summary_error_message,
+    )
+
+
 def validate_prompt_for_versions(
     prompt_text: str,
     version_labels: list[str] | tuple[str, ...],
 ) -> tuple[PromptValidationResult | EnhancedPromptValidation, int]:
-    """Validate prompt strictly against every selected version's independent vocabulary."""
-    specs = [get_model_version_spec(v) for v in version_labels]
-    if not specs:
-        raise ValueError("Select at least one model version.")
+    """Compatibility wrapper requiring all passed versions to support the prompt."""
+    mixed = validate_prompt_per_model_version(prompt_text, version_labels)
+    ordered_versions = [get_model_version_spec(v).version_label for v in dict.fromkeys(version_labels)]
+    strict_seq_len = min(get_model_version_spec(v).sequence_length for v in ordered_versions)
+    if mixed.all_valid:
+        first_res = mixed.per_model_results[ordered_versions[0]]
+        return first_res, strict_seq_len
 
-    has_v1 = any(s.generation == "1.0" for s in specs)
-    has_v2 = any(s.generation == "2.0" for s in specs)
+    first_skipped = mixed.skipped_models[0]
+    first_res = mixed.per_model_results[first_skipped.version_label]
+    if len(ordered_versions) == 1:
+        return first_res, strict_seq_len
 
-    if has_v1:
-        v1_c2i, _ = cached_load_vocabularies()
-        v1_status = validate_prompt(prompt_text, v1_c2i)
-        if not v1_status.is_valid:
-            if has_v2 and v1_status.unsupported_chars:
-                v1_names = ", ".join(s.version_label for s in specs if s.generation == "1.0")
-                bad = ", ".join(_format_unsupported_char(c) for c in v1_status.unsupported_chars)
-                return (
-                    PromptValidationResult(
-                        is_valid=False,
-                        normalized_prompt=v1_status.normalized_prompt,
-                        unsupported_chars=v1_status.unsupported_chars,
-                        error_message=(
-                            f"Unsupported character(s) for {v1_names} (65-char vocab): {bad}. "
-                            "Edit the prompt for Version 1.0 compatibility or compare only 2.0 models."
-                        ),
-                        char_count=v1_status.char_count,
-                        is_short_prompt=v1_status.is_short_prompt,
-                        padding_chars_needed=v1_status.padding_chars_needed,
-                        truncated_chars=v1_status.truncated_chars,
-                    ),
-                    SEQUENCE_LENGTH,
-                )
-            return v1_status, SEQUENCE_LENGTH
-        return v1_status, (ENHANCED_SEQUENCE_LENGTH if has_v2 else SEQUENCE_LENGTH)
+    err_msg = mixed.summary_error_message or "; ".join(s.reason for s in mixed.skipped_models)
+    return (
+        PromptValidationResult(
+            is_valid=False,
+            normalized_prompt=mixed.normalized_prompt,
+            unsupported_chars=first_skipped.unsupported_chars,
+            error_message=err_msg,
+            char_count=len(mixed.normalized_prompt),
+            is_short_prompt=len(mixed.normalized_prompt) < strict_seq_len,
+            padding_chars_needed=max(0, strict_seq_len - len(mixed.normalized_prompt)),
+            truncated_chars=max(0, len(mixed.normalized_prompt) - strict_seq_len),
+        ),
+        strict_seq_len,
+    )
 
-    v2_c2i, _ = cached_load_enhanced_vocabularies()
-    v2_status = validate_enhanced_prompt(prompt_text, v2_c2i, sequence_length=ENHANCED_SEQUENCE_LENGTH)
-    return v2_status, ENHANCED_SEQUENCE_LENGTH
+
+def run_generation_batch_for_versions(
+    *,
+    version_labels: list[str] | tuple[str, ...],
+    prompt_text: str,
+    num_chars: int = DEFAULT_GEN_LENGTH,
+    temperature: float = DEFAULT_TEMPERATURE,
+    top_k: int = DEFAULT_TOP_K,
+    repetition_penalty: float = DEFAULT_REPETITION_PENALTY,
+    stop_on_sentence_end: bool = False,
+    random_seed: int | None = None,
+    use_seed: bool = False,
+    use_streamlit_cache: bool = False,
+) -> dict[str, Any]:
+    """Validate independently and execute only eligible models without modifying prompt chars."""
+    mixed = validate_prompt_per_model_version(
+        prompt_text,
+        version_labels,
+        use_streamlit_cache=use_streamlit_cache,
+    )
+    if not mixed.has_any_valid:
+        raise ValueError(mixed.summary_error_message or "No selected model supports this prompt.")
+
+    outputs: dict[str, GenerationResult] = {}
+    has_v2 = any(get_model_version_spec(v).generation == "2.0" for v in mixed.eligible_versions)
+
+    for ver in mixed.eligible_versions:
+        spec = get_model_version_spec(ver)
+        outputs[ver] = generate_for_model_version(
+            ver,
+            prompt_text=prompt_text,
+            num_chars=num_chars,
+            temperature=temperature,
+            top_k=top_k if spec.generation == "2.0" else 0,
+            repetition_penalty=repetition_penalty if spec.generation == "2.0" else 1.0,
+            stop_on_sentence_end=stop_on_sentence_end if spec.generation == "2.0" else False,
+            random_seed=random_seed,
+            use_seed=use_seed,
+            use_streamlit_cache=use_streamlit_cache,
+        )
+
+    skipped_payload = [
+        {
+            "version_label": s.version_label,
+            "checkpoint_name": s.checkpoint_name,
+            "vocab_size": s.vocab_size,
+            "unsupported_chars": list(s.unsupported_chars),
+            "reason": s.reason,
+        }
+        for s in mixed.skipped_models
+    ]
+
+    return {
+        "requested_versions": [get_model_version_spec(v).version_label for v in dict.fromkeys(version_labels)],
+        "versions": list(mixed.eligible_versions),
+        "skipped": skipped_payload,
+        "prompt": mixed.normalized_prompt,
+        "num_chars": int(num_chars),
+        "temperature": float(temperature),
+        "top_k": int(top_k) if has_v2 else 0,
+        "repetition_penalty": float(repetition_penalty) if has_v2 else 1.0,
+        "random_seed": int(random_seed) if (use_seed and random_seed is not None) else None,
+        "outputs": outputs,
+    }
 
 
 def generate_text_enhanced_for_ui(

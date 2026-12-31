@@ -448,6 +448,74 @@ class TestStreamlitAppEndToEnd(unittest.TestCase):
         self.assertFalse(at.exception)
         self.assertEqual(at.session_state["convo_messages"], [])
 
+    def test_mixed_version_prompt_validation_ui(self) -> None:
+        app_path = str(PROJECT_ROOT / "app" / "app.py")
+        at = AppTest.from_file(app_path, default_timeout=60)
+        at.run()
+        self.assertFalse(at.exception)
+
+        # A. Model Comparison page: All 4 Versions with a Version-2.0-only prompt
+        at.button(key="nav_btn_1").click().run()
+        self.assertFalse(at.exception)
+        at.button(key="comp_quick_all4").click().run()
+
+        v2_prompt = "In 2026, AI helps (100%)"
+        at.text_area(key="compare_prompt_text").set_value(v2_prompt).run()
+        self.assertFalse(at.exception)
+        self.assertFalse(at.button(key="compare_run_button").disabled)
+        self.assertEqual(len(at.error), 0)
+        self.assertTrue(any("Skipped models" in w.value and "LSTM 1.0" in w.value and "GRU 1.0" in w.value for w in at.warning))
+
+        at.slider(key="compare_len_slider").set_value(50)
+        at.button(key="compare_run_button").click().run()
+        self.assertFalse(at.exception)
+        comp = at.session_state["last_comparison"]
+        self.assertEqual(set(comp["outputs"].keys()), {"LSTM 2.0", "GRU 2.0"})
+        self.assertEqual([s["version_label"] for s in comp["skipped"]], ["LSTM 1.0", "GRU 1.0"])
+        self.assertEqual(comp["prompt"], v2_prompt)
+        for out in comp["outputs"].values():
+            self.assertEqual(out.prompt, v2_prompt)
+            self.assertTrue(out.full_text.startswith(v2_prompt))
+        self.assertTrue(any("Generated successfully" in i.value and "LSTM 2.0" in i.value and "GRU 2.0" in i.value for i in at.info))
+        self.assertTrue(any("Skipped models (prompt incompatible)" in w.value and "LSTM 1.0" in w.value for w in at.warning))
+
+        # Prompt unsupported by ALL selected models blocks comparison cleanly
+        at.text_area(key="compare_prompt_text").set_value("Hello \u2603").run()
+        self.assertTrue(at.button(key="compare_run_button").disabled)
+        self.assertTrue(len(at.error) >= 1)
+
+        # B. New Generation Compare Models (1.0 + 2.0 mix) and individual 1.0 preservation
+        at.button(key="nav_btn_0").click().run()
+        self.assertFalse(at.exception)
+        at.radio(key="model_mode").set_value("Compare Models").run()
+        at.multiselect(key="new_gen_compare_versions").set_value(["LSTM 1.0", "LSTM 2.0"]).run()
+        mix_prompt = "Year 2026 AI"
+        at.text_area(key="prompt_text").set_value(mix_prompt).run()
+        self.assertFalse(at.button(key="generate_button").disabled)
+        self.assertEqual(len(at.error), 0)
+        self.assertTrue(any("Will skip" in w.value and "LSTM 1.0" in w.value for w in at.warning))
+
+        at.slider(key="gen_length_slider").set_value(50)
+        at.button(key="generate_button").click().run()
+        self.assertFalse(at.exception)
+        last_mix = at.session_state["last_generation"]
+        self.assertEqual(list(last_mix["outputs"].keys()), ["LSTM 2.0"])
+        self.assertEqual([s["version_label"] for s in last_mix["skipped"]], ["LSTM 1.0"])
+        self.assertEqual(last_mix["outputs"]["LSTM 2.0"].prompt, mix_prompt)
+        self.assertTrue(any("Generated successfully" in i.value and "LSTM 2.0" in i.value for i in at.info))
+        self.assertTrue(any("Skipped models (prompt incompatible)" in w.value and "LSTM 1.0" in w.value for w in at.warning))
+
+        # Universal unsupported prompt blocks New Generation Compare Models
+        at.text_area(key="prompt_text").set_value("Hello \u2603").run()
+        self.assertTrue(at.button(key="generate_button").disabled)
+        self.assertTrue(len(at.error) >= 1)
+
+        # Individual LSTM 1.0 preserves strict 65-char rejection
+        at.radio(key="model_mode").set_value("LSTM 1.0").run()
+        at.text_area(key="prompt_text").set_value("Year 2026").run()
+        self.assertTrue(at.button(key="generate_button").disabled)
+        self.assertTrue(any("Unsupported character" in err.value for err in at.error))
+
 
 if __name__ == "__main__":
     unittest.main()

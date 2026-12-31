@@ -50,7 +50,7 @@ try:
         get_enhanced_preset_prompts,
         get_model_version_spec,
         get_preset_prompts,
-        validate_prompt_for_versions,
+        validate_prompt_per_model_version,
     )
     from app.creative_mode import (  # noqa: E402
         render_generation_grid,
@@ -90,7 +90,7 @@ except ModuleNotFoundError:
         get_enhanced_preset_prompts,
         get_model_version_spec,
         get_preset_prompts,
-        validate_prompt_for_versions,
+        validate_prompt_per_model_version,
     )
     from creative_mode import (  # type: ignore[no-redef] # noqa: E402
         render_generation_grid,
@@ -975,16 +975,25 @@ def _render_model_comparison_page(
                 st.warning("Select at least two model versions to compare side-by-side.")
             else:
                 try:
-                    comp_status, comp_seq_len = validate_prompt_for_versions(comp_prompt, selected_versions)
-                    comp_status_valid = comp_status.is_valid
-                    comp_err_msg = comp_status.error_message
-                    if not comp_status.is_valid:
-                        st.error(comp_status.error_message)
-                    elif comp_status.is_short_prompt:
-                        st.caption(
-                            f"{comp_status.char_count} chars · padded independently per model "
-                            f"(up to {comp_seq_len} chars)"
+                    comp_mixed = validate_prompt_per_model_version(comp_prompt, selected_versions)
+                    comp_status_valid = comp_mixed.has_any_valid
+                    comp_err_msg = comp_mixed.summary_error_message
+                    if not comp_mixed.has_any_valid:
+                        st.error(comp_mixed.summary_error_message)
+                    elif comp_mixed.skipped_models:
+                        eligible_str = ", ".join(comp_mixed.eligible_versions)
+                        skip_lines = "\n".join(f"- {s.reason}" for s in comp_mixed.skipped_models)
+                        st.warning(
+                            f"**Eligible models ({len(comp_mixed.eligible_versions)}):** {eligible_str}\n\n"
+                            f"**Skipped models (incompatible vocabulary):**\n{skip_lines}"
                         )
+                    else:
+                        first_comp_status = comp_mixed.per_model_results[comp_mixed.eligible_versions[0]]
+                        if first_comp_status.is_short_prompt:
+                            st.caption(
+                                f"{first_comp_status.char_count} chars · padded independently per model "
+                                f"(up to {comp_mixed.active_sequence_length} chars)"
+                            )
                 except FileNotFoundError as file_err:
                     comp_err_msg = f"Required vocabulary file is missing: {file_err}"
                     st.error(comp_err_msg)
@@ -1081,9 +1090,16 @@ def _render_model_comparison_page(
     if comp_data and comp_data.get("outputs"):
         ordered_keys = [v for v in comp_data.get("versions", list(comp_data["outputs"].keys())) if v in comp_data["outputs"]]
         ordered_results: list[GenerationResult] = [comp_data["outputs"][v] for v in ordered_keys]
+        skipped_comp = list(comp_data.get("skipped") or [])
 
         if len(ordered_results) >= 1:
             st.markdown('<h2 class="section-heading">Generated Outputs</h2>', unsafe_allow_html=True)
+            if skipped_comp:
+                skip_lines = "\n".join(f"- {s['reason']}" for s in skipped_comp)
+                st.info(f"**Generated successfully:** {', '.join(ordered_keys)}")
+                st.warning(f"**Skipped models (prompt incompatible):**\n{skip_lines}")
+            else:
+                st.caption(f"Generated successfully: {', '.join(ordered_keys)}")
             render_generation_grid(ordered_results, key_prefix="comp_page", show_params=True)
 
             st.markdown('<h2 class="section-heading">Comparison Statistics</h2>', unsafe_allow_html=True)
@@ -1115,7 +1131,7 @@ def _render_model_comparison_page(
             st.download_button(
                 label="Download Combined Comparison (.txt)",
                 icon=":material/download:",
-                data=format_multi_comparison_download_txt(ordered_results),
+                data=format_multi_comparison_download_txt(ordered_results, skipped_models=skipped_comp),
                 file_name="model_versions_comparison.txt",
                 mime="text/plain",
                 key="comp_page_dl_combined",

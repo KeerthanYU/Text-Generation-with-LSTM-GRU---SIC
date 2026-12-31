@@ -44,7 +44,7 @@ try:
         generate_for_model_version,
         get_enhanced_preset_prompts,
         get_model_version_spec,
-        validate_prompt_for_versions,
+        validate_prompt_per_model_version,
     )
 except ModuleNotFoundError:
     if str(APP_DIR) not in sys.path:
@@ -77,7 +77,7 @@ except ModuleNotFoundError:
         generate_for_model_version,
         get_enhanced_preset_prompts,
         get_model_version_spec,
-        validate_prompt_for_versions,
+        validate_prompt_per_model_version,
     )
 
 
@@ -94,11 +94,19 @@ def run_generation_for_versions(
     random_seed: int | None,
     use_seed: bool,
 ) -> dict[str, Any]:
-    """Run generation independently for each requested version using its own isolated vocab/model."""
-    outputs: dict[str, GenerationResult] = {}
-    has_v2 = any(get_model_version_spec(v).generation == "2.0" for v in version_labels)
+    """Validate per model and run only eligible versions using isolated vocabs/models."""
+    mixed = validate_prompt_per_model_version(
+        prompt_text,
+        version_labels,
+        use_streamlit_cache=True,
+    )
+    if not mixed.has_any_valid:
+        raise ValueError(mixed.summary_error_message or "No selected model supports this prompt.")
 
-    for ver in version_labels:
+    outputs: dict[str, GenerationResult] = {}
+    has_v2 = any(get_model_version_spec(v).generation == "2.0" for v in mixed.eligible_versions)
+
+    for ver in mixed.eligible_versions:
         spec = get_model_version_spec(ver)
         with st.spinner(f"Generating {num_chars} chars with {spec.version_label}..."):
             outputs[spec.version_label] = generate_for_model_version(
@@ -115,10 +123,23 @@ def run_generation_for_versions(
             )
             st.session_state["loaded_models"].add(spec.version_label)
 
+    skipped_payload = [
+        {
+            "version_label": s.version_label,
+            "checkpoint_name": s.checkpoint_name,
+            "vocab_size": s.vocab_size,
+            "unsupported_chars": list(s.unsupported_chars),
+            "reason": s.reason,
+        }
+        for s in mixed.skipped_models
+    ]
+
     return {
         "mode": mode_label,
-        "versions": [get_model_version_spec(v).version_label for v in version_labels],
-        "prompt": prompt_text.replace("\r\n", "\n"),
+        "requested_versions": [get_model_version_spec(v).version_label for v in dict.fromkeys(version_labels)],
+        "versions": list(mixed.eligible_versions),
+        "skipped": skipped_payload,
+        "prompt": mixed.normalized_prompt,
         "num_chars": int(num_chars),
         "temperature": float(temperature),
         "top_k": int(top_k) if has_v2 else 0,
@@ -259,6 +280,15 @@ def render_generation_turn(turn_idx: int, turn: dict[str, Any], is_restored: boo
     )
 
     ordered_results = [turn["outputs"][v] for v in versions if v in turn["outputs"]]
+    skipped = list(turn.get("skipped") or [])
+    if skipped:
+        generated_str = ", ".join(versions)
+        skip_lines = "\n".join(f"- {s['reason']}" for s in skipped)
+        st.info(f"**Generated successfully:** {generated_str}")
+        st.warning(f"**Skipped models (prompt incompatible):**\n{skip_lines}")
+    elif len(ordered_results) > 1:
+        st.caption(f"Generated successfully: {', '.join(versions)}")
+
     if len(ordered_results) > 1:
         render_generation_grid(ordered_results, key_prefix=f"turn_{turn_idx}", show_params=False)
         st.markdown(
@@ -271,7 +301,7 @@ def render_generation_turn(turn_idx: int, turn: dict[str, Any], is_restored: boo
         st.download_button(
             label="Download Combined Comparison (.txt)",
             icon=":material/download:",
-            data=format_multi_comparison_download_txt(ordered_results),
+            data=format_multi_comparison_download_txt(ordered_results, skipped_models=skipped),
             file_name=f"model_comparison_turn_{turn_idx + 1}.txt",
             mime="text/plain",
             key=f"turn_{turn_idx}_dl_combined",
@@ -394,20 +424,30 @@ def render_new_generation_workspace(
             st.warning("Select at least two model versions above to compare outputs side-by-side.")
         else:
             try:
-                prompt_status, active_seq_len = validate_prompt_for_versions(prompt_text, target_versions)
-                prompt_valid = prompt_status.is_valid
-                prompt_err_msg = prompt_status.error_message
-                if not prompt_status.is_valid:
-                    st.error(prompt_status.error_message)
-                elif prompt_status.is_short_prompt:
-                    st.caption(
-                        f"{prompt_status.char_count} chars · left-padded with "
-                        f"{prompt_status.padding_chars_needed} space(s) to {active_seq_len} chars"
+                mixed_val = validate_prompt_per_model_version(prompt_text, target_versions)
+                prompt_valid = mixed_val.has_any_valid
+                prompt_err_msg = mixed_val.summary_error_message
+                if not mixed_val.has_any_valid:
+                    st.error(mixed_val.summary_error_message)
+                elif mixed_val.skipped_models:
+                    eligible_str = ", ".join(mixed_val.eligible_versions)
+                    skip_lines = "\n".join(f"- {s.reason}" for s in mixed_val.skipped_models)
+                    st.warning(
+                        f"**Will generate:** {eligible_str}\n\n"
+                        f"**Will skip (incompatible vocabulary):**\n{skip_lines}"
                     )
-                elif prompt_status.truncated_chars > 0:
-                    st.caption(
-                        f"{prompt_status.char_count} chars · trailing {active_seq_len} chars used"
-                    )
+                else:
+                    first_status = mixed_val.per_model_results[mixed_val.eligible_versions[0]]
+                    if first_status.is_short_prompt:
+                        st.caption(
+                            f"{first_status.char_count} chars · padded independently "
+                            f"(up to {mixed_val.active_sequence_length} chars)"
+                        )
+                    elif len(mixed_val.normalized_prompt) > mixed_val.active_sequence_length:
+                        st.caption(
+                            f"{len(mixed_val.normalized_prompt)} chars · trailing "
+                            f"{mixed_val.active_sequence_length} chars used"
+                        )
             except FileNotFoundError as file_err:
                 prompt_err_msg = f"Required vocabulary file missing: {file_err}"
                 st.error(prompt_err_msg)
