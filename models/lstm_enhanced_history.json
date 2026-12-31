@@ -1,0 +1,172 @@
+{
+  "model_type": "LSTM",
+  "finished": true,
+  "early_stopped": false,
+  "resumed_from_checkpoint": false,
+  "completed_epochs": 12,
+  "epochs_completed": 12,
+  "target_epochs": 12,
+  "best_epoch": 11,
+  "best_val_loss": 1.54599130153656,
+  "training_time_seconds": 1455.25,
+  "phase": "main",
+  "hyperparameters": {
+    "epochs": 12,
+    "batch_size": 128,
+    "learning_rate": 0.0003,
+    "freeze_recurrent_epochs": 1,
+    "sequence_length": 160,
+    "vocab_size": 96,
+    "seed": 42,
+    "steps_per_epoch": null,
+    "validation_steps": null,
+    "max_train_samples": null,
+    "max_val_samples": null
+  },
+  "hardware": {
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "python_version": "3.13.18",
+    "tensorflow_version": "2.22.0",
+    "keras_version": "3.15.1",
+    "cpu_count": 2,
+    "gpu_available": true,
+    "gpu_count": 1,
+    "gpus": [
+      {
+        "name": "/physical_device:GPU:0",
+        "device_type": "GPU",
+        "compute_capability": "(7, 5)",
+        "device_name": "Tesla T4"
+      }
+    ],
+    "accelerator_summary": "Tesla T4"
+  },
+  "history": {
+    "loss": [
+      1.8029694557189941,
+      1.6150782108306885,
+      1.5338746309280396,
+      1.4999464750289917,
+      1.4787120819091797,
+      1.4641611576080322,
+      1.453591227531433,
+      1.4454717636108398,
+      1.4499591588974,
+      1.4402185678482056,
+      1.4353647232055664,
+      1.4437183141708374
+    ],
+    "accuracy": [
+      0.49526381492614746,
+      0.5362370014190674,
+      0.5569291710853577,
+      0.5653780102729797,
+      0.5708279013633728,
+      0.5744381546974182,
+      0.5770497918128967,
+      0.5791081190109253,
+      0.5777766108512878,
+      0.5803578495979309,
+      0.5816056132316589,
+      0.579074501991272
+    ],
+    "val_loss": [
+      1.759013295173645,
+      1.6019779443740845,
+      1.5744234323501587,
+      1.5612767934799194,
+      1.5551490783691406,
+      1.5509041547775269,
+      1.5487161874771118,
+      1.547629714012146,
+      1.5496854782104492,
+      1.546659231185913,
+      1.54599130153656,
+      1.546216368675232
+    ],
+    "val_accuracy": [
+      0.49945583939552307,
+      0.5415681600570679,
+      0.5490095615386963,
+      0.5525004863739014,
+      0.554806113243103,
+      0.555616557598114,
+      0.5565471053123474,
+      0.557026207447052,
+      0.5564658641815186,
+      0.5576884746551514,
+      0.557911217212677,
+      0.557986319065094
+    ],
+    "lr": [
+      0.0006000000284984708,
+      0.0003000000142492354,
+      0.0003000000142492354,
+      0.0003000000142492354,
+      0.0003000000142492354,
+      0.0003000000142492354,
+      0.0003000000142492354,
+      0.0003000000142492354,
+      0.0003000000142492354,
+      0.0003000000142492354,
+      0.0003000000142492354,
+      0.0003000000142492354
+    ]
+  },
+  "transfer_verification": {
+    "model_type": "LSTM",
+    "baseline_params": 148289,
+    "enhanced_params": 156256,
+    "baseline_input_shape": [
+      null,
+      100
+    ],
+    "enhanced_input_shape": [
+      null,
+      160
+    ],
+    "baseline_output_shape": [
+      null,
+      100,
+      65
+    ],
+    "enhanced_output_shape": [
+      null,
+      160,
+      96
+    ],
+    "preserved_ids_0_to_64": true,
+    "recurrent_weights_identical": true,
+    "recurrent_max_abs_diff": 0.0,
+    "embedding_shared_rows_identical": true,
+    "embedding_shared_max_abs_diff": 0.0,
+    "dense_shared_cols_identical": true,
+    "dense_shared_bias_identical": true,
+    "dense_shared_w_max_abs_diff": 0.0,
+    "dense_shared_b_max_abs_diff": 0.0,
+    "pretrain_logit_slice_allclose": true,
+    "pretrain_logit_slice_max_abs_diff": 0.0,
+    "enhanced_160_forward_shape": [
+      1,
+      160,
+      96
+    ],
+    "enhanced_160_logits_finite": true
+  },
+  "reload_verification": {
+    "model_path": "/content/Text-Generation-with-LSTM-GRU---SIC/models/lstm_enhanced.keras",
+    "input_shape": [
+      null,
+      160
+    ],
+    "output_shape": [
+      null,
+      160,
+      96
+    ],
+    "total_parameters": 156256,
+    "logits_finite": true,
+    "sample_prompt": "USER: Hello, how are you?\nASSISTANT:",
+    "sample_continuation": " The United MBy Pant) for News three 77 "
+  }
+}

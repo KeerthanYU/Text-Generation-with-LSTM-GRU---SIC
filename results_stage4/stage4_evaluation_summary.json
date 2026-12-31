@@ -1,0 +1,1338 @@
+{
+    "stage": "Stage 4 — Comprehensive Four-Model Evaluation",
+    "environment": {
+        "platform": "Windows-11-10.0.26300-SP0",
+        "python_version": "3.13.17",
+        "tensorflow_version": "2.22.0"
+    },
+    "common_eval_metadata": {
+        "total_v2_test_sequences": 200285,
+        "vocab_compatible_count": 125562,
+        "v1_overlap_excluded_count": 37299,
+        "common_leak_free_count": 88263,
+        "percent_of_v2_test": 44.0687020995082,
+        "shared_vocab_verified": true
+    },
+    "models": {
+        "LSTM 1.0": {
+            "metadata": {
+                "version_label": "LSTM 1.0",
+                "generation": "1.0",
+                "architecture": "LSTM",
+                "checkpoint_name": "LSTM_best.keras",
+                "vocab_size": 65,
+                "sequence_length": 100,
+                "dataset_description": "Shakespeare Corpus (sarnab/Shakespeare_Corpus, held-out 10% split)",
+                "total_parameters": 148289,
+                "trainable_parameters": 148289,
+                "non_trainable_parameters": 0,
+                "weight_memory_kb_fp32": 579.25390625,
+                "model_file_size_bytes": 1810184,
+                "model_file_size_kb": 1767.7578125,
+                "model_file_size_mb": 1.7263259887695312,
+                "training_summary": {
+                    "model": "LSTM 1.0",
+                    "epochs_completed": 5,
+                    "best_epoch": 2,
+                    "best_val_loss": 1.5375584363937378,
+                    "best_val_accuracy": 0.5518563985824585,
+                    "train_loss_at_best_epoch": 1.3577687740325928,
+                    "train_accuracy_at_best_epoch": 0.5861047506332397,
+                    "final_train_loss": 1.2774617671966553,
+                    "final_val_loss": 1.57164466381073,
+                    "final_train_accuracy": 0.6080105304718018,
+                    "final_val_accuracy": 0.552672266960144,
+                    "val_minus_train_loss_gap_final": 0.2941828966140747,
+                    "val_minus_train_loss_gap_best": 0.17978966236114502,
+                    "learning_rates": [
+                        0.0010000000474974513,
+                        0.0010000000474974513,
+                        0.0010000000474974513,
+                        0.0010000000474974513,
+                        0.0005000000237487257
+                    ],
+                    "overfitting_detected": true
+                },
+                "training_time_seconds": null,
+                "training_time_display": "Unavailable",
+                "training_early_stopped": true,
+                "training_hardware": {},
+                "training_hyperparameters": {},
+                "raw_history": {
+                    "accuracy": [
+                        0.5322903990745544,
+                        0.5861047506332397,
+                        0.5968202948570251,
+                        0.6028178334236145,
+                        0.6080105304718018
+                    ],
+                    "loss": [
+                        1.5748298168182373,
+                        1.3577687740325928,
+                        1.3163999319076538,
+                        1.2945672273635864,
+                        1.2774617671966553
+                    ],
+                    "val_accuracy": [
+                        0.5440904498100281,
+                        0.5518563985824585,
+                        0.5522336363792419,
+                        0.552681028842926,
+                        0.552672266960144
+                    ],
+                    "val_loss": [
+                        1.5532193183898926,
+                        1.5375584363937378,
+                        1.552467942237854,
+                        1.5647586584091187,
+                        1.57164466381073
+                    ],
+                    "learning_rate": [
+                        0.0010000000474974513,
+                        0.0010000000474974513,
+                        0.0010000000474974513,
+                        0.0010000000474974513,
+                        0.0005000000237487257
+                    ]
+                }
+            },
+            "native_test": {
+                "dataset": "Shakespeare Corpus (sarnab/Shakespeare_Corpus, held-out 10% split)",
+                "data_dir": "data\\processed",
+                "num_test_sequences": 110717,
+                "sequence_length": 100,
+                "vocab_size": 65,
+                "total_tokens_evaluated": 11071700,
+                "dataset_fingerprint": "4497644dee827a92",
+                "batch_size": 512,
+                "test_loss": 1.8347415939611238,
+                "test_accuracy": 0.5031576000072256,
+                "perplexity": 6.263515406093182,
+                "eval_seconds": 20.415435299975798,
+                "eval_ms_per_sequence": 0.18439295952722526
+            },
+            "common_eval": {
+                "num_common_sequences": 88263,
+                "input_context_length": 100,
+                "head_vocab_size": 65,
+                "aligned_100_loss": 2.1955579941127654,
+                "aligned_100_accuracy": 0.43823663369701915,
+                "aligned_100_perplexity": 8.985013242796787,
+                "final_step_loss": 2.1932963022958774,
+                "final_step_accuracy": 0.44259769099169527,
+                "final_step_perplexity": 8.964714874849866,
+                "eval_seconds": 16.3388518000138
+            },
+            "latency": {
+                "batch_128_mean_ms": 223.87953000725247,
+                "batch_128_std_ms": 10.630939615542472,
+                "batch_128_ms_per_seq": 1.74905882818166,
+                "single_step_mean_ms": 2.3397733302166066,
+                "single_step_std_ms": 0.1512500515848871,
+                "generation_num_chars": 200,
+                "mean_generation_seconds": 0.7531246333383024,
+                "mean_ms_per_generated_char": 3.765623166691512,
+                "generation_chars_per_sec": 265.56332456747265,
+                "raw_generation_cps": [
+                    265.12951641467737,
+                    266.81369880365935,
+                    264.7467584840812
+                ]
+            }
+        },
+        "GRU 1.0": {
+            "metadata": {
+                "version_label": "GRU 1.0",
+                "generation": "1.0",
+                "architecture": "GRU",
+                "checkpoint_name": "GRU_best.keras",
+                "vocab_size": 65,
+                "sequence_length": 100,
+                "dataset_description": "Shakespeare Corpus (sarnab/Shakespeare_Corpus, held-out 10% split)",
+                "total_parameters": 115777,
+                "trainable_parameters": 115777,
+                "non_trainable_parameters": 0,
+                "weight_memory_kb_fp32": 452.25390625,
+                "model_file_size_bytes": 1420032,
+                "model_file_size_kb": 1386.75,
+                "model_file_size_mb": 1.354248046875,
+                "training_summary": {
+                    "model": "GRU 1.0",
+                    "epochs_completed": 4,
+                    "best_epoch": 1,
+                    "best_val_loss": 1.5455375909805298,
+                    "best_val_accuracy": 0.5483083128929138,
+                    "train_loss_at_best_epoch": 1.4923845529556274,
+                    "train_accuracy_at_best_epoch": 0.5551074147224426,
+                    "final_train_loss": 1.3031721115112305,
+                    "final_val_loss": 1.5642527341842651,
+                    "final_train_accuracy": 0.6027922630310059,
+                    "final_val_accuracy": 0.5501419305801392,
+                    "val_minus_train_loss_gap_final": 0.26108062267303467,
+                    "val_minus_train_loss_gap_best": 0.053153038024902344,
+                    "learning_rates": [
+                        0.0010000000474974513,
+                        0.0010000000474974513,
+                        0.0010000000474974513,
+                        0.0005000000237487257
+                    ],
+                    "overfitting_detected": true
+                },
+                "training_time_seconds": null,
+                "training_time_display": "Unavailable",
+                "training_early_stopped": true,
+                "training_hardware": {},
+                "training_hyperparameters": {},
+                "raw_history": {
+                    "accuracy": [
+                        0.5551074147224426,
+                        0.591888964176178,
+                        0.597638726234436,
+                        0.6027922630310059
+                    ],
+                    "loss": [
+                        1.4923845529556274,
+                        1.3431992530822754,
+                        1.3204448223114014,
+                        1.3031721115112305
+                    ],
+                    "val_accuracy": [
+                        0.5483083128929138,
+                        0.5495728850364685,
+                        0.5493656396865845,
+                        0.5501419305801392
+                    ],
+                    "val_loss": [
+                        1.5455375909805298,
+                        1.548241376876831,
+                        1.558901071548462,
+                        1.5642527341842651
+                    ],
+                    "learning_rate": [
+                        0.0010000000474974513,
+                        0.0010000000474974513,
+                        0.0010000000474974513,
+                        0.0005000000237487257
+                    ]
+                }
+            },
+            "native_test": {
+                "dataset": "Shakespeare Corpus (sarnab/Shakespeare_Corpus, held-out 10% split)",
+                "data_dir": "data\\processed",
+                "num_test_sequences": 110717,
+                "sequence_length": 100,
+                "vocab_size": 65,
+                "total_tokens_evaluated": 11071700,
+                "dataset_fingerprint": "4497644dee827a92",
+                "batch_size": 512,
+                "test_loss": 1.7825587085909345,
+                "test_accuracy": 0.5031648256365328,
+                "perplexity": 5.945048621073307,
+                "eval_seconds": 21.67595440003788,
+                "eval_ms_per_sequence": 0.1957780142167678
+            },
+            "common_eval": {
+                "num_common_sequences": 88263,
+                "input_context_length": 100,
+                "head_vocab_size": 65,
+                "aligned_100_loss": 2.128340942871022,
+                "aligned_100_accuracy": 0.4445983027995876,
+                "aligned_100_perplexity": 8.40091764110201,
+                "final_step_loss": 2.1163772267158505,
+                "final_step_accuracy": 0.45004135368161063,
+                "final_step_perplexity": 8.301010270360097,
+                "eval_seconds": 17.990750600001775
+            },
+            "latency": {
+                "batch_128_mean_ms": 262.8305200021714,
+                "batch_128_std_ms": 10.515532238189666,
+                "batch_128_ms_per_seq": 2.053363437516964,
+                "single_step_mean_ms": 3.074629994807765,
+                "single_step_std_ms": 0.1839005213775739,
+                "generation_num_chars": 200,
+                "mean_generation_seconds": 0.8983206666695575,
+                "mean_ms_per_generated_char": 4.491603333347787,
+                "generation_chars_per_sec": 222.63788510130215,
+                "raw_generation_cps": [
+                    222.7571363636136,
+                    222.3163361298115,
+                    222.84018281048137
+                ]
+            }
+        },
+        "LSTM 2.0": {
+            "metadata": {
+                "version_label": "LSTM 2.0",
+                "generation": "2.0",
+                "architecture": "LSTM",
+                "checkpoint_name": "lstm_enhanced.keras",
+                "vocab_size": 96,
+                "sequence_length": 160,
+                "dataset_description": "Enhanced Multi-Domain Test Split (Shakespeare + WikiText-2 + TinyStories + OpenAssistant)",
+                "total_parameters": 156256,
+                "trainable_parameters": 156256,
+                "non_trainable_parameters": 0,
+                "weight_memory_kb_fp32": 610.375,
+                "model_file_size_bytes": 1905799,
+                "model_file_size_kb": 1861.1318359375,
+                "model_file_size_mb": 1.8175115585327148,
+                "training_summary": {
+                    "model": "LSTM 2.0",
+                    "epochs_completed": 12,
+                    "best_epoch": 11,
+                    "best_val_loss": 1.54599130153656,
+                    "best_val_accuracy": 0.557911217212677,
+                    "train_loss_at_best_epoch": 1.4353647232055664,
+                    "train_accuracy_at_best_epoch": 0.5816056132316589,
+                    "final_train_loss": 1.4437183141708374,
+                    "final_val_loss": 1.546216368675232,
+                    "final_train_accuracy": 0.579074501991272,
+                    "final_val_accuracy": 0.557986319065094,
+                    "val_minus_train_loss_gap_final": 0.10249805450439453,
+                    "val_minus_train_loss_gap_best": 0.11062657833099365,
+                    "learning_rates": [
+                        0.0006000000284984708,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354
+                    ],
+                    "overfitting_detected": true
+                },
+                "training_time_seconds": 1455.25,
+                "training_time_display": "1455.25 s (24.25 min)",
+                "training_early_stopped": false,
+                "training_hardware": {
+                    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+                    "python_version": "3.13.18",
+                    "tensorflow_version": "2.22.0",
+                    "keras_version": "3.15.1",
+                    "cpu_count": 2,
+                    "gpu_available": true,
+                    "gpu_count": 1,
+                    "gpus": [
+                        {
+                            "name": "/physical_device:GPU:0",
+                            "device_type": "GPU",
+                            "compute_capability": "(7, 5)",
+                            "device_name": "Tesla T4"
+                        }
+                    ],
+                    "accelerator_summary": "Tesla T4"
+                },
+                "training_hyperparameters": {
+                    "epochs": 12,
+                    "batch_size": 128,
+                    "learning_rate": 0.0003,
+                    "freeze_recurrent_epochs": 1,
+                    "sequence_length": 160,
+                    "vocab_size": 96,
+                    "seed": 42,
+                    "steps_per_epoch": null,
+                    "validation_steps": null,
+                    "max_train_samples": null,
+                    "max_val_samples": null
+                },
+                "raw_history": {
+                    "loss": [
+                        1.8029694557189941,
+                        1.6150782108306885,
+                        1.5338746309280396,
+                        1.4999464750289917,
+                        1.4787120819091797,
+                        1.4641611576080322,
+                        1.453591227531433,
+                        1.4454717636108398,
+                        1.4499591588974,
+                        1.4402185678482056,
+                        1.4353647232055664,
+                        1.4437183141708374
+                    ],
+                    "accuracy": [
+                        0.49526381492614746,
+                        0.5362370014190674,
+                        0.5569291710853577,
+                        0.5653780102729797,
+                        0.5708279013633728,
+                        0.5744381546974182,
+                        0.5770497918128967,
+                        0.5791081190109253,
+                        0.5777766108512878,
+                        0.5803578495979309,
+                        0.5816056132316589,
+                        0.579074501991272
+                    ],
+                    "val_loss": [
+                        1.759013295173645,
+                        1.6019779443740845,
+                        1.5744234323501587,
+                        1.5612767934799194,
+                        1.5551490783691406,
+                        1.5509041547775269,
+                        1.5487161874771118,
+                        1.547629714012146,
+                        1.5496854782104492,
+                        1.546659231185913,
+                        1.54599130153656,
+                        1.546216368675232
+                    ],
+                    "val_accuracy": [
+                        0.49945583939552307,
+                        0.5415681600570679,
+                        0.5490095615386963,
+                        0.5525004863739014,
+                        0.554806113243103,
+                        0.555616557598114,
+                        0.5565471053123474,
+                        0.557026207447052,
+                        0.5564658641815186,
+                        0.5576884746551514,
+                        0.557911217212677,
+                        0.557986319065094
+                    ],
+                    "lr": [
+                        0.0006000000284984708,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354
+                    ]
+                }
+            },
+            "native_test": {
+                "dataset": "Enhanced Multi-Domain Test Split (Shakespeare + WikiText-2 + TinyStories + OpenAssistant)",
+                "data_dir": "data\\processed_enhanced",
+                "num_test_sequences": 200285,
+                "sequence_length": 160,
+                "vocab_size": 96,
+                "total_tokens_evaluated": 32045600,
+                "dataset_fingerprint": "2e934d3401fd6ec9",
+                "batch_size": 512,
+                "test_loss": 1.5583011121992958,
+                "test_accuracy": 0.558160028209801,
+                "perplexity": 4.750743405393325,
+                "eval_seconds": 61.63154110003961,
+                "eval_ms_per_sequence": 0.3077192056321722
+            },
+            "common_eval": {
+                "num_common_sequences": 88263,
+                "input_context_length": 160,
+                "head_vocab_size": 96,
+                "aligned_100_loss": 1.3955773220021412,
+                "aligned_100_accuracy": 0.5926646499665772,
+                "aligned_100_perplexity": 4.037304724790398,
+                "final_step_loss": 1.401529052405214,
+                "final_step_accuracy": 0.5914822745657864,
+                "final_step_perplexity": 4.061405323056011,
+                "eval_seconds": 26.761708999983966
+            },
+            "latency": {
+                "batch_128_mean_ms": 325.22455000435,
+                "batch_128_std_ms": 12.133552563674762,
+                "batch_128_ms_per_seq": 2.5408167969089845,
+                "single_step_mean_ms": 4.173586666972066,
+                "single_step_std_ms": 0.255600649206366,
+                "generation_num_chars": 200,
+                "mean_generation_seconds": 1.099755366682075,
+                "mean_ms_per_generated_char": 5.498776833410375,
+                "generation_chars_per_sec": 181.8692158654227,
+                "raw_generation_cps": [
+                    182.32122265024577,
+                    183.2941664164813,
+                    179.992258529541
+                ]
+            }
+        },
+        "GRU 2.0": {
+            "metadata": {
+                "version_label": "GRU 2.0",
+                "generation": "2.0",
+                "architecture": "GRU",
+                "checkpoint_name": "gru_enhanced.keras",
+                "vocab_size": 96,
+                "sequence_length": 160,
+                "dataset_description": "Enhanced Multi-Domain Test Split (Shakespeare + WikiText-2 + TinyStories + OpenAssistant)",
+                "total_parameters": 123744,
+                "trainable_parameters": 123744,
+                "non_trainable_parameters": 0,
+                "weight_memory_kb_fp32": 483.375,
+                "model_file_size_bytes": 1515645,
+                "model_file_size_kb": 1480.1220703125,
+                "model_file_size_mb": 1.4454317092895508,
+                "training_summary": {
+                    "model": "GRU 2.0",
+                    "epochs_completed": 10,
+                    "best_epoch": 7,
+                    "best_val_loss": 1.5701884031295776,
+                    "best_val_accuracy": 0.5519468188285828,
+                    "train_loss_at_best_epoch": 1.4681276082992554,
+                    "train_accuracy_at_best_epoch": 0.5741625428199768,
+                    "final_train_loss": 1.4530094861984253,
+                    "final_val_loss": 1.5703431367874146,
+                    "final_train_accuracy": 0.5779492259025574,
+                    "final_val_accuracy": 0.5521982312202454,
+                    "val_minus_train_loss_gap_final": 0.11733365058898926,
+                    "val_minus_train_loss_gap_best": 0.10206079483032227,
+                    "learning_rates": [
+                        0.0006000000284984708,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0001500000071246177,
+                        0.0001500000071246177
+                    ],
+                    "overfitting_detected": true
+                },
+                "training_time_seconds": 1206.22,
+                "training_time_display": "1206.22 s (20.10 min)",
+                "training_early_stopped": true,
+                "training_hardware": {
+                    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+                    "python_version": "3.13.18",
+                    "tensorflow_version": "2.22.0",
+                    "keras_version": "3.15.1",
+                    "cpu_count": 2,
+                    "gpu_available": true,
+                    "gpu_count": 1,
+                    "gpus": [
+                        {
+                            "name": "/physical_device:GPU:0",
+                            "device_type": "GPU",
+                            "compute_capability": "(7, 5)",
+                            "device_name": "Tesla T4"
+                        }
+                    ],
+                    "accelerator_summary": "Tesla T4"
+                },
+                "training_hyperparameters": {
+                    "epochs": 12,
+                    "batch_size": 128,
+                    "learning_rate": 0.0003,
+                    "freeze_recurrent_epochs": 1,
+                    "sequence_length": 160,
+                    "vocab_size": 96,
+                    "seed": 42,
+                    "steps_per_epoch": null,
+                    "validation_steps": null,
+                    "max_train_samples": null,
+                    "max_val_samples": null
+                },
+                "raw_history": {
+                    "loss": [
+                        1.7835588455200195,
+                        1.6057312488555908,
+                        1.5301493406295776,
+                        1.502381682395935,
+                        1.4864751100540161,
+                        1.4758518934249878,
+                        1.4681276082992554,
+                        1.4624074697494507,
+                        1.458225131034851,
+                        1.4530094861984253
+                    ],
+                    "accuracy": [
+                        0.4963811933994293,
+                        0.5396809577941895,
+                        0.5587654709815979,
+                        0.5655048489570618,
+                        0.5694270133972168,
+                        0.572167158126831,
+                        0.5741625428199768,
+                        0.5755853652954102,
+                        0.5765609741210938,
+                        0.5779492259025574
+                    ],
+                    "val_loss": [
+                        1.7596614360809326,
+                        1.6036826372146606,
+                        1.5830485820770264,
+                        1.575455904006958,
+                        1.5733163356781006,
+                        1.5715256929397583,
+                        1.5701884031295776,
+                        1.5709781646728516,
+                        1.5717666149139404,
+                        1.5703431367874146
+                    ],
+                    "val_accuracy": [
+                        0.49868595600128174,
+                        0.5412998199462891,
+                        0.5475478172302246,
+                        0.5498937964439392,
+                        0.5512068271636963,
+                        0.5518743395805359,
+                        0.5519468188285828,
+                        0.5521990060806274,
+                        0.5517365336418152,
+                        0.5521982312202454
+                    ],
+                    "lr": [
+                        0.0006000000284984708,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0003000000142492354,
+                        0.0001500000071246177,
+                        0.0001500000071246177
+                    ]
+                }
+            },
+            "native_test": {
+                "dataset": "Enhanced Multi-Domain Test Split (Shakespeare + WikiText-2 + TinyStories + OpenAssistant)",
+                "data_dir": "data\\processed_enhanced",
+                "num_test_sequences": 200285,
+                "sequence_length": 160,
+                "vocab_size": 96,
+                "total_tokens_evaluated": 32045600,
+                "dataset_fingerprint": "2e934d3401fd6ec9",
+                "batch_size": 512,
+                "test_loss": 1.5798209021260914,
+                "test_accuracy": 0.553363737923459,
+                "perplexity": 4.854086376832971,
+                "eval_seconds": 64.54024529998424,
+                "eval_ms_per_sequence": 0.32224203160488424
+            },
+            "common_eval": {
+                "num_common_sequences": 88263,
+                "input_context_length": 160,
+                "head_vocab_size": 96,
+                "aligned_100_loss": 1.4178003397427998,
+                "aligned_100_accuracy": 0.5890697121103974,
+                "aligned_100_perplexity": 4.1280301822446255,
+                "final_step_loss": 1.4248141315153735,
+                "final_step_accuracy": 0.5876074912477482,
+                "final_step_perplexity": 4.157085099835984,
+                "eval_seconds": 27.873026699991897
+            },
+            "latency": {
+                "batch_128_mean_ms": 429.9089899926912,
+                "batch_128_std_ms": 28.65671226461813,
+                "batch_128_ms_per_seq": 3.3586639843179,
+                "single_step_mean_ms": 4.72409333451651,
+                "single_step_std_ms": 0.2832884932710325,
+                "generation_num_chars": 200,
+                "mean_generation_seconds": 1.2442844333321166,
+                "mean_ms_per_generated_char": 6.221422166660583,
+                "generation_chars_per_sec": 160.73888176921886,
+                "raw_generation_cps": [
+                    160.0855369068532,
+                    161.85945435687196,
+                    160.27165404393136
+                ]
+            }
+        }
+    },
+    "generation_quality": {
+        "prompt_cases": [
+            {
+                "prompt_id": "shakespeare_1",
+                "category": "Shakespeare (65-char compatible)",
+                "prompt": "To be, or not to be",
+                "seed": 42,
+                "outputs": {
+                    "LSTM 1.0": {
+                        "decoding_mode": "temp=0.8, top_k=off, rep_penalty=1.00",
+                        "prompt": "To be, or not to be",
+                        "full_text": "To be, or not to be my head; That's Clifford! bear, my feels. Woe's powers and sweetly thou quit of their leadle strange me to the goose, When much cast see which they speak to hell, like a coverturel, Thou art my good ",
+                        "continuation": " my head; That's Clifford! bear, my feels. Woe's powers and sweetly thou quit of their leadle strange me to the goose, When much cast see which they speak to hell, like a coverturel, Thou art my good ",
+                        "num_chars_generated": 200,
+                        "elapsed_seconds": 0.7515161999617703,
+                        "chars_per_second": 266.12866097919647,
+                        "ms_per_char": 3.7575809998088516,
+                        "metrics": {
+                            "char_count": 200,
+                            "unique_chars": 32,
+                            "unique_char_ratio": 0.16,
+                            "word_count": 37,
+                            "unique_words": 33,
+                            "type_token_ratio": 0.8918918918918919,
+                            "avg_word_length": 4.1891891891891895,
+                            "repetition_rate_3gram": 0.10606060606060606,
+                            "most_common_word_ratio": 0.08108108108108109,
+                            "in_vocab_char_ratio": 1.0,
+                            "known_word_ratio": null
+                        }
+                    },
+                    "GRU 1.0": {
+                        "decoding_mode": "temp=0.8, top_k=off, rep_penalty=1.00",
+                        "prompt": "To be, or not to be",
+                        "full_text": "To be, or not to be not so part to say be the earth of his suppoin; but due day: I would they shall seems not shall I lie hatter'd good king His crackle.\nBENVOLIO: And with a place is sorrow sweet his death Your shall b",
+                        "continuation": " not so part to say be the earth of his suppoin; but due day: I would they shall seems not shall I lie hatter'd good king His crackle.\nBENVOLIO: And with a place is sorrow sweet his death Your shall b",
+                        "num_chars_generated": 200,
+                        "elapsed_seconds": 0.8909864999586716,
+                        "chars_per_second": 224.47029220900316,
+                        "ms_per_char": 4.454932499793358,
+                        "metrics": {
+                            "char_count": 200,
+                            "unique_chars": 37,
+                            "unique_char_ratio": 0.185,
+                            "word_count": 41,
+                            "unique_words": 35,
+                            "type_token_ratio": 0.8536585365853658,
+                            "avg_word_length": 3.7804878048780486,
+                            "repetition_rate_3gram": 0.13636363636363635,
+                            "most_common_word_ratio": 0.07317073170731707,
+                            "in_vocab_char_ratio": 1.0,
+                            "known_word_ratio": null
+                        }
+                    },
+                    "LSTM 2.0": {
+                        "decoding_mode": "temp=0.8, top_k=12, rep_penalty=1.15",
+                        "prompt": "To be, or not to be",
+                        "full_text": "To be, or not to be how that shall never do?\nASSISTANT: Therefoud also thumb and his, where thou play by the combined of presuative fruit thanked was some children.\nAUTOLYCUS: I am house?\"\n\nAny discuss formal other fluf",
+                        "continuation": " how that shall never do?\nASSISTANT: Therefoud also thumb and his, where thou play by the combined of presuative fruit thanked was some children.\nAUTOLYCUS: I am house?\"\n\nAny discuss formal other fluf",
+                        "num_chars_generated": 200,
+                        "elapsed_seconds": 1.1008426999906078,
+                        "chars_per_second": 181.67899919008082,
+                        "ms_per_char": 5.504213499953039,
+                        "metrics": {
+                            "char_count": 200,
+                            "unique_chars": 38,
+                            "unique_char_ratio": 0.19,
+                            "word_count": 33,
+                            "unique_words": 33,
+                            "type_token_ratio": 1.0,
+                            "avg_word_length": 4.818181818181818,
+                            "repetition_rate_3gram": 0.0707070707070707,
+                            "most_common_word_ratio": 0.030303030303030304,
+                            "in_vocab_char_ratio": 1.0,
+                            "known_word_ratio": null
+                        }
+                    },
+                    "GRU 2.0": {
+                        "decoding_mode": "temp=0.8, top_k=12, rep_penalty=1.15",
+                        "prompt": "To be, or not to be",
+                        "full_text": "To be, or not to be huseful and two animals.\n\nOnce upon a time,\"\n\nBright was also surfords:\n- needs, and the comblex than olds with its fire and cube to, all-most sail, what silence.\nBUCKINGHAR: That? Didn't mount's gre",
+                        "continuation": " huseful and two animals.\n\nOnce upon a time,\"\n\nBright was also surfords:\n- needs, and the comblex than olds with its fire and cube to, all-most sail, what silence.\nBUCKINGHAR: That? Didn't mount's gre",
+                        "num_chars_generated": 200,
+                        "elapsed_seconds": 1.244848899950739,
+                        "chars_per_second": 160.66206911370077,
+                        "ms_per_char": 6.224244499753695,
+                        "metrics": {
+                            "char_count": 200,
+                            "unique_chars": 42,
+                            "unique_char_ratio": 0.21,
+                            "word_count": 34,
+                            "unique_words": 32,
+                            "type_token_ratio": 0.9411764705882353,
+                            "avg_word_length": 4.470588235294118,
+                            "repetition_rate_3gram": 0.07575757575757576,
+                            "most_common_word_ratio": 0.08823529411764706,
+                            "in_vocab_char_ratio": 1.0,
+                            "known_word_ratio": null
+                        }
+                    }
+                },
+                "skipped_models": []
+            },
+            {
+                "prompt_id": "shakespeare_2",
+                "category": "Shakespeare (65-char compatible)",
+                "prompt": "First Citizen:\nBefore we proceed",
+                "seed": 43,
+                "outputs": {
+                    "LSTM 1.0": {
+                        "decoding_mode": "temp=0.8, top_k=off, rep_penalty=1.00",
+                        "prompt": "First Citizen:\nBefore we proceed",
+                        "full_text": "First Citizen:\nBefore we proceed Warwick, That I must think it with his blood, and have it too dead sour: For well not look to my voice with me something, On the rison of thy mother, nor harm in the nagumerful found thee and be out ",
+                        "continuation": " Warwick, That I must think it with his blood, and have it too dead sour: For well not look to my voice with me something, On the rison of thy mother, nor harm in the nagumerful found thee and be out ",
+                        "num_chars_generated": 200,
+                        "elapsed_seconds": 0.7460046000196598,
+                        "chars_per_second": 268.09486160638863,
+                        "ms_per_char": 3.7300230000982992,
+                        "metrics": {
+                            "char_count": 200,
+                            "unique_chars": 29,
+                            "unique_char_ratio": 0.145,
+                            "word_count": 41,
+                            "unique_words": 37,
+                            "type_token_ratio": 0.9024390243902439,
+                            "avg_word_length": 3.731707317073171,
+                            "repetition_rate_3gram": 0.1414141414141414,
+                            "most_common_word_ratio": 0.04878048780487805,
+                            "in_vocab_char_ratio": 1.0,
+                            "known_word_ratio": null
+                        }
+                    },
+                    "GRU 1.0": {
+                        "decoding_mode": "temp=0.8, top_k=off, rep_penalty=1.00",
+                        "prompt": "First Citizen:\nBefore we proceed",
+                        "full_text": "First Citizen:\nBefore we proceed a man to her harms of the day to him. Unglain, And I shall pray dear word, his time, and gone, whom be the comfort was an else brother of thy mother's child; For when I will need upon the bounce of G",
+                        "continuation": " a man to her harms of the day to him. Unglain, And I shall pray dear word, his time, and gone, whom be the comfort was an else brother of thy mother's child; For when I will need upon the bounce of G",
+                        "num_chars_generated": 200,
+                        "elapsed_seconds": 0.8913472999702208,
+                        "chars_per_second": 224.37943101042865,
+                        "ms_per_char": 4.456736499851104,
+                        "metrics": {
+                            "char_count": 200,
+                            "unique_chars": 30,
+                            "unique_char_ratio": 0.15,
+                            "word_count": 43,
+                            "unique_words": 36,
+                            "type_token_ratio": 0.8372093023255814,
+                            "avg_word_length": 3.511627906976744,
+                            "repetition_rate_3gram": 0.16666666666666666,
+                            "most_common_word_ratio": 0.06976744186046512,
+                            "in_vocab_char_ratio": 1.0,
+                            "known_word_ratio": null
+                        }
+                    },
+                    "LSTM 2.0": {
+                        "decoding_mode": "temp=0.8, top_k=12, rep_penalty=1.15",
+                        "prompt": "First Citizen:\nBefore we proceed",
+                        "full_text": "First Citizen:\nBefore we proceed a metching to be throwing about, and that deprom'd any lought for acove.\n\nUSER: What, is a prestruge of the meanings recommend fortune, And wherefore, a mad self. They asked the truck, then will not ",
+                        "continuation": " a metching to be throwing about, and that deprom'd any lought for acove.\n\nUSER: What, is a prestruge of the meanings recommend fortune, And wherefore, a mad self. They asked the truck, then will not ",
+                        "num_chars_generated": 200,
+                        "elapsed_seconds": 1.101976600009948,
+                        "chars_per_second": 181.49205708922904,
+                        "ms_per_char": 5.50988300004974,
+                        "metrics": {
+                            "char_count": 200,
+                            "unique_chars": 35,
+                            "unique_char_ratio": 0.175,
+                            "word_count": 35,
+                            "unique_words": 31,
+                            "type_token_ratio": 0.8857142857142857,
+                            "avg_word_length": 4.428571428571429,
+                            "repetition_rate_3gram": 0.13636363636363635,
+                            "most_common_word_ratio": 0.08571428571428572,
+                            "in_vocab_char_ratio": 1.0,
+                            "known_word_ratio": null
+                        }
+                    },
+                    "GRU 2.0": {
+                        "decoding_mode": "temp=0.8, top_k=12, rep_penalty=1.15",
+                        "prompt": "First Citizen:\nBefore we proceed",
+                        "full_text": "First Citizen:\nBefore we proceed a little girl changes.\n\nThe powerful, the child and spected under allowed with them. Mine is a voundlons, there spared as a point. They being muck.\nGLOUCESTER: Is't have. If you will princes. Flagg,\n",
+                        "continuation": " a little girl changes.\n\nThe powerful, the child and spected under allowed with them. Mine is a voundlons, there spared as a point. They being muck.\nGLOUCESTER: Is't have. If you will princes. Flagg,\n",
+                        "num_chars_generated": 200,
+                        "elapsed_seconds": 1.2434498999500647,
+                        "chars_per_second": 160.8428292993805,
+                        "ms_per_char": 6.217249499750324,
+                        "metrics": {
+                            "char_count": 200,
+                            "unique_chars": 40,
+                            "unique_char_ratio": 0.2,
+                            "word_count": 34,
+                            "unique_words": 31,
+                            "type_token_ratio": 0.9117647058823529,
+                            "avg_word_length": 4.529411764705882,
+                            "repetition_rate_3gram": 0.10101010101010101,
+                            "most_common_word_ratio": 0.08823529411764706,
+                            "in_vocab_char_ratio": 1.0,
+                            "known_word_ratio": null
+                        }
+                    }
+                },
+                "skipped_models": []
+            },
+            {
+                "prompt_id": "shakespeare_3",
+                "category": "Shakespeare (65-char compatible)",
+                "prompt": "KING RICHARD:\nWhat news",
+                "seed": 44,
+                "outputs": {
+                    "LSTM 1.0": {
+                        "decoding_mode": "temp=0.8, top_k=off, rep_penalty=1.00",
+                        "prompt": "KING RICHARD:\nWhat news",
+                        "full_text": "KING RICHARD:\nWhat news?\nLord: So draw his hand, Her none of the boons with me to know names That do it say all this torture him there in his isles.\nWARWICK: Come, that that is not a worthy desire, And he had not unto me, n",
+                        "continuation": "?\nLord: So draw his hand, Her none of the boons with me to know names That do it say all this torture him there in his isles.\nWARWICK: Come, that that is not a worthy desire, And he had not unto me, n",
+                        "num_chars_generated": 200,
+                        "elapsed_seconds": 0.7453920999541879,
+                        "chars_per_second": 268.31515924610966,
+                        "ms_per_char": 3.7269604997709394,
+                        "metrics": {
+                            "char_count": 200,
+                            "unique_chars": 34,
+                            "unique_char_ratio": 0.17,
+                            "word_count": 43,
+                            "unique_words": 38,
+                            "type_token_ratio": 0.8837209302325582,
+                            "avg_word_length": 3.4651162790697674,
+                            "repetition_rate_3gram": 0.16666666666666666,
+                            "most_common_word_ratio": 0.06976744186046512,
+                            "in_vocab_char_ratio": 1.0,
+                            "known_word_ratio": null
+                        }
+                    },
+                    "GRU 1.0": {
+                        "decoding_mode": "temp=0.8, top_k=off, rep_penalty=1.00",
+                        "prompt": "KING RICHARD:\nWhat news",
+                        "full_text": "KING RICHARD:\nWhat news, as our some second and part to great wise my friends, thou, Which you have been again.\nKING RICHARD III: Good morrow, they are so; 'tis angry royal soul, come? If therefore I might shows my true kno",
+                        "continuation": ", as our some second and part to great wise my friends, thou, Which you have been again.\nKING RICHARD III: Good morrow, they are so; 'tis angry royal soul, come? If therefore I might shows my true kno",
+                        "num_chars_generated": 200,
+                        "elapsed_seconds": 0.8907928999979049,
+                        "chars_per_second": 224.519077330399,
+                        "ms_per_char": 4.4539644999895245,
+                        "metrics": {
+                            "char_count": 200,
+                            "unique_chars": 40,
+                            "unique_char_ratio": 0.2,
+                            "word_count": 38,
+                            "unique_words": 37,
+                            "type_token_ratio": 0.9736842105263158,
+                            "avg_word_length": 4.026315789473684,
+                            "repetition_rate_3gram": 0.06565656565656566,
+                            "most_common_word_ratio": 0.05263157894736842,
+                            "in_vocab_char_ratio": 1.0,
+                            "known_word_ratio": null
+                        }
+                    },
+                    "LSTM 2.0": {
+                        "decoding_mode": "temp=0.8, top_k=12, rep_penalty=1.15",
+                        "prompt": "KING RICHARD:\nWhat news",
+                        "full_text": "KING RICHARD:\nWhat news? My lord, as the top in this mother with a loves of them. One daracy Prison and salt help, throwing a socurried to reply.\nUSER: That is not that? O my life, Should she was so happy, sir. This?\nBENVOL",
+                        "continuation": "? My lord, as the top in this mother with a loves of them. One daracy Prison and salt help, throwing a socurried to reply.\nUSER: That is not that? O my life, Should she was so happy, sir. This?\nBENVOL",
+                        "num_chars_generated": 200,
+                        "elapsed_seconds": 1.101013800012879,
+                        "chars_per_second": 181.65076586475166,
+                        "ms_per_char": 5.505069000064395,
+                        "metrics": {
+                            "char_count": 200,
+                            "unique_chars": 38,
+                            "unique_char_ratio": 0.19,
+                            "word_count": 40,
+                            "unique_words": 36,
+                            "type_token_ratio": 0.9,
+                            "avg_word_length": 3.725,
+                            "repetition_rate_3gram": 0.09090909090909091,
+                            "most_common_word_ratio": 0.05,
+                            "in_vocab_char_ratio": 1.0,
+                            "known_word_ratio": null
+                        }
+                    },
+                    "GRU 2.0": {
+                        "decoding_mode": "temp=0.8, top_k=12, rep_penalty=1.15",
+                        "prompt": "KING RICHARD:\nWhat news",
+                        "full_text": "KING RICHARD:\nWhat news. Suddenly, which was first particulation and several methods briaces and piece.\nBAPTISTA: Why, would means to dinner, by the world,\"\n\nJuminazed. They lovers, cross that; he, I need my projects. Havin",
+                        "continuation": ". Suddenly, which was first particulation and several methods briaces and piece.\nBAPTISTA: Why, would means to dinner, by the world,\"\n\nJuminazed. They lovers, cross that; he, I need my projects. Havin",
+                        "num_chars_generated": 200,
+                        "elapsed_seconds": 1.2433429999509826,
+                        "chars_per_second": 160.85665822535276,
+                        "ms_per_char": 6.216714999754913,
+                        "metrics": {
+                            "char_count": 200,
+                            "unique_chars": 38,
+                            "unique_char_ratio": 0.19,
+                            "word_count": 31,
+                            "unique_words": 30,
+                            "type_token_ratio": 0.967741935483871,
+                            "avg_word_length": 5.0,
+                            "repetition_rate_3gram": 0.05555555555555555,
+                            "most_common_word_ratio": 0.06451612903225806,
+                            "in_vocab_char_ratio": 1.0,
+                            "known_word_ratio": null
+                        }
+                    }
+                },
+                "skipped_models": []
+            },
+            {
+                "prompt_id": "modern_narrative_65",
+                "category": "Modern Narrative (65-char compatible)",
+                "prompt": "Once upon a time there was a little fox who lived near a forest and ",
+                "seed": 45,
+                "outputs": {
+                    "LSTM 1.0": {
+                        "decoding_mode": "temp=0.8, top_k=off, rep_penalty=1.00",
+                        "prompt": "Once upon a time there was a little fox who lived near a forest and ",
+                        "full_text": "Once upon a time there was a little fox who lived near a forest and virtues, Not and all this bird, confound you within her face in him buts your remembury. What, you toes a guard of degession it you him.\nQUEEN ELIZABETH: A vengeances them as 'twere us.\nCORIOLANUS: Fi",
+                        "continuation": "virtues, Not and all this bird, confound you within her face in him buts your remembury. What, you toes a guard of degession it you him.\nQUEEN ELIZABETH: A vengeances them as 'twere us.\nCORIOLANUS: Fi",
+                        "num_chars_generated": 200,
+                        "elapsed_seconds": 0.7467343000462279,
+                        "chars_per_second": 267.8328824424145,
+                        "ms_per_char": 3.7336715002311394,
+                        "metrics": {
+                            "char_count": 200,
+                            "unique_chars": 43,
+                            "unique_char_ratio": 0.215,
+                            "word_count": 36,
+                            "unique_words": 32,
+                            "type_token_ratio": 0.8888888888888888,
+                            "avg_word_length": 4.361111111111111,
+                            "repetition_rate_3gram": 0.08080808080808081,
+                            "most_common_word_ratio": 0.08333333333333333,
+                            "in_vocab_char_ratio": 1.0,
+                            "known_word_ratio": null
+                        }
+                    },
+                    "GRU 1.0": {
+                        "decoding_mode": "temp=0.8, top_k=off, rep_penalty=1.00",
+                        "prompt": "Once upon a time there was a little fox who lived near a forest and ",
+                        "full_text": "Once upon a time there was a little fox who lived near a forest and unto the givil-- As they part consul.\nKING RICHARD II: Here come place. How lives too orthers; you to my fault to make the carufy of this almobst me For back The struck of him grave us, I'll make you ",
+                        "continuation": "unto the givil-- As they part consul.\nKING RICHARD II: Here come place. How lives too orthers; you to my fault to make the carufy of this almobst me For back The struck of him grave us, I'll make you ",
+                        "num_chars_generated": 200,
+                        "elapsed_seconds": 0.8870988000417128,
+                        "chars_per_second": 225.45403058892163,
+                        "ms_per_char": 4.435494000208564,
+                        "metrics": {
+                            "char_count": 200,
+                            "unique_chars": 40,
+                            "unique_char_ratio": 0.2,
+                            "word_count": 40,
+                            "unique_words": 34,
+                            "type_token_ratio": 0.85,
+                            "avg_word_length": 3.825,
+                            "repetition_rate_3gram": 0.13636363636363635,
+                            "most_common_word_ratio": 0.075,
+                            "in_vocab_char_ratio": 1.0,
+                            "known_word_ratio": null
+                        }
+                    },
+                    "LSTM 2.0": {
+                        "decoding_mode": "temp=0.8, top_k=12, rep_penalty=1.15",
+                        "prompt": "Once upon a time there was a little fox who lived near a forest and ",
+                        "full_text": "Once upon a time there was a little fox who lived near a forest and think you could be not to bear, she was notless trained him, but shiny wowns.\nDUKE VINCENTIO: Iverpine in humans, he would back you.\nPETRUCHIO:\nYORK:\n\n\" Hatre complix your drabble, Associated by wind ",
+                        "continuation": "think you could be not to bear, she was notless trained him, but shiny wowns.\nDUKE VINCENTIO: Iverpine in humans, he would back you.\nPETRUCHIO:\nYORK:\n\n\" Hatre complix your drabble, Associated by wind ",
+                        "num_chars_generated": 200,
+                        "elapsed_seconds": 1.09711159998551,
+                        "chars_per_second": 182.2968602306652,
+                        "ms_per_char": 5.4855579999275506,
+                        "metrics": {
+                            "char_count": 200,
+                            "unique_chars": 42,
+                            "unique_char_ratio": 0.21,
+                            "word_count": 33,
+                            "unique_words": 32,
+                            "type_token_ratio": 0.9696969696969697,
+                            "avg_word_length": 4.696969696969697,
+                            "repetition_rate_3gram": 0.11616161616161616,
+                            "most_common_word_ratio": 0.06060606060606061,
+                            "in_vocab_char_ratio": 1.0,
+                            "known_word_ratio": null
+                        }
+                    },
+                    "GRU 2.0": {
+                        "decoding_mode": "temp=0.8, top_k=12, rep_penalty=1.15",
+                        "prompt": "Once upon a time there was a little fox who lived near a forest and ",
+                        "full_text": "Once upon a time there was a little fox who lived near a forest and think you became a little cheeppered.\n\nThis?\nUSER: Thank you, fall.\n\nUSERoure the suspicked twoylagged happy informaisously answericated that I would be a docation. \"Mommy, what, to stepark'd found a ",
+                        "continuation": "think you became a little cheeppered.\n\nThis?\nUSER: Thank you, fall.\n\nUSERoure the suspicked twoylagged happy informaisously answericated that I would be a docation. \"Mommy, what, to stepark'd found a ",
+                        "num_chars_generated": 200,
+                        "elapsed_seconds": 1.2403971999883652,
+                        "chars_per_second": 161.23867419394045,
+                        "ms_per_char": 6.201985999941826,
+                        "metrics": {
+                            "char_count": 200,
+                            "unique_chars": 36,
+                            "unique_char_ratio": 0.18,
+                            "word_count": 30,
+                            "unique_words": 27,
+                            "type_token_ratio": 0.9,
+                            "avg_word_length": 5.3,
+                            "repetition_rate_3gram": 0.09090909090909091,
+                            "most_common_word_ratio": 0.1,
+                            "in_vocab_char_ratio": 1.0,
+                            "known_word_ratio": null
+                        }
+                    }
+                },
+                "skipped_models": []
+            },
+            {
+                "prompt_id": "modern_digits_symbols_96",
+                "category": "Modern Factual (96-char Version 2.0 only)",
+                "prompt": "In 2026, science and \"AI\" (100% digital) help researchers because ",
+                "seed": 46,
+                "outputs": {
+                    "LSTM 2.0": {
+                        "decoding_mode": "temp=0.8, top_k=12, rep_penalty=1.15",
+                        "prompt": "In 2026, science and \"AI\" (100% digital) help researchers because ",
+                        "full_text": "In 2026, science and \"AI\" (100% digital) help researchers because to sep you above me and choose: I would not call him all:\n-- So be consprited that must be serving how then?\nPOMPEY: How did became this in a flower is. They saved out a man always run acception.\nFirs",
+                        "continuation": "to sep you above me and choose: I would not call him all:\n-- So be consprited that must be serving how then?\nPOMPEY: How did became this in a flower is. They saved out a man always run acception.\nFirs",
+                        "num_chars_generated": 200,
+                        "elapsed_seconds": 1.099180500023067,
+                        "chars_per_second": 181.95373734869102,
+                        "ms_per_char": 5.495902500115335,
+                        "metrics": {
+                            "char_count": 200,
+                            "unique_chars": 37,
+                            "unique_char_ratio": 0.185,
+                            "word_count": 40,
+                            "unique_words": 37,
+                            "type_token_ratio": 0.925,
+                            "avg_word_length": 3.8,
+                            "repetition_rate_3gram": 0.0707070707070707,
+                            "most_common_word_ratio": 0.05,
+                            "in_vocab_char_ratio": 1.0,
+                            "known_word_ratio": null
+                        }
+                    },
+                    "GRU 2.0": {
+                        "decoding_mode": "temp=0.8, top_k=12, rep_penalty=1.15",
+                        "prompt": "In 2026, science and \"AI\" (100% digital) help researchers because ",
+                        "full_text": "In 2026, science and \"AI\" (100% digital) help researchers because they want of prime a did multiply took from a goalt, And believain busing of things operable originated himself to gravisin's cold.\nKING HENRY VI: My mother's big, sweam off also first cender?\nASSISTA",
+                        "continuation": "they want of prime a did multiply took from a goalt, And believain busing of things operable originated himself to gravisin's cold.\nKING HENRY VI: My mother's big, sweam off also first cender?\nASSISTA",
+                        "num_chars_generated": 200,
+                        "elapsed_seconds": 1.264232199988328,
+                        "chars_per_second": 158.19878658512772,
+                        "ms_per_char": 6.32116099994164,
+                        "metrics": {
+                            "char_count": 200,
+                            "unique_chars": 42,
+                            "unique_char_ratio": 0.21,
+                            "word_count": 34,
+                            "unique_words": 32,
+                            "type_token_ratio": 0.9411764705882353,
+                            "avg_word_length": 4.764705882352941,
+                            "repetition_rate_3gram": 0.050505050505050504,
+                            "most_common_word_ratio": 0.058823529411764705,
+                            "in_vocab_char_ratio": 1.0,
+                            "known_word_ratio": null
+                        }
+                    }
+                },
+                "skipped_models": [
+                    {
+                        "version_label": "LSTM 1.0",
+                        "vocab_size": 65,
+                        "unsupported_chars": [
+                            "\"",
+                            "%",
+                            "(",
+                            ")",
+                            "0",
+                            "1",
+                            "2",
+                            "6"
+                        ],
+                        "reason": "LSTM 1.0 (65-char vocab) skipped cleanly without altering prompt — unsupported char(s): ['\"', '%', '(', ')', '0', '1', '2', '6']"
+                    },
+                    {
+                        "version_label": "GRU 1.0",
+                        "vocab_size": 65,
+                        "unsupported_chars": [
+                            "\"",
+                            "%",
+                            "(",
+                            ")",
+                            "0",
+                            "1",
+                            "2",
+                            "6"
+                        ],
+                        "reason": "GRU 1.0 (65-char vocab) skipped cleanly without altering prompt — unsupported char(s): ['\"', '%', '(', ')', '0', '1', '2', '6']"
+                    }
+                ]
+            },
+            {
+                "prompt_id": "dialogue_96",
+                "category": "Conversational Turn (96-char Version 2.0 only)",
+                "prompt": "USER: Can you explain why the sky looks blue in 2026?\nASSISTANT: ",
+                "seed": 47,
+                "outputs": {
+                    "LSTM 2.0": {
+                        "decoding_mode": "temp=0.8, top_k=12, rep_penalty=1.15",
+                        "prompt": "USER: Can you explain why the sky looks blue in 2026?\nASSISTANT: ",
+                        "full_text": "USER: Can you explain why the sky looks blue in 2026?\nASSISTANT: This was to the sun was help.\nASSISTANT: Octoright, following as your peticorous,\n- Season will part which it much choice.\nFirst Gennandom: Where wark with the same, And for may also planted fittomis.",
+                        "continuation": "This was to the sun was help.\nASSISTANT: Octoright, following as your peticorous,\n- Season will part which it much choice.\nFirst Gennandom: Where wark with the same, And for may also planted fittomis.",
+                        "num_chars_generated": 200,
+                        "elapsed_seconds": 1.103731199982576,
+                        "chars_per_second": 181.20353941535518,
+                        "ms_per_char": 5.51865599991288,
+                        "metrics": {
+                            "char_count": 200,
+                            "unique_chars": 35,
+                            "unique_char_ratio": 0.175,
+                            "word_count": 33,
+                            "unique_words": 31,
+                            "type_token_ratio": 0.9393939393939394,
+                            "avg_word_length": 4.787878787878788,
+                            "repetition_rate_3gram": 0.0707070707070707,
+                            "most_common_word_ratio": 0.06060606060606061,
+                            "in_vocab_char_ratio": 1.0,
+                            "known_word_ratio": null
+                        }
+                    },
+                    "GRU 2.0": {
+                        "decoding_mode": "temp=0.8, top_k=12, rep_penalty=1.15",
+                        "prompt": "USER: Can you explain why the sky looks blue in 2026?\nASSISTANT: ",
+                        "full_text": "USER: Can you explain why the sky looks blue in 2026?\nASSISTANT: This was very most dubencieve the befal, shout!\nASSISTANPO: He was?\nASSISTARFER: Along that she wanted to revime.\n\nOnce my president of the tumplay charges stagiants.\n\nHe must to my skills, and will n",
+                        "continuation": "This was very most dubencieve the befal, shout!\nASSISTANPO: He was?\nASSISTARFER: Along that she wanted to revime.\n\nOnce my president of the tumplay charges stagiants.\n\nHe must to my skills, and will n",
+                        "num_chars_generated": 200,
+                        "elapsed_seconds": 1.3340322999865748,
+                        "chars_per_second": 149.9214074516882,
+                        "ms_per_char": 6.670161499932874,
+                        "metrics": {
+                            "char_count": 200,
+                            "unique_chars": 40,
+                            "unique_char_ratio": 0.2,
+                            "word_count": 34,
+                            "unique_words": 29,
+                            "type_token_ratio": 0.8529411764705882,
+                            "avg_word_length": 4.617647058823529,
+                            "repetition_rate_3gram": 0.13636363636363635,
+                            "most_common_word_ratio": 0.058823529411764705,
+                            "in_vocab_char_ratio": 1.0,
+                            "known_word_ratio": null
+                        }
+                    }
+                },
+                "skipped_models": [
+                    {
+                        "version_label": "LSTM 1.0",
+                        "vocab_size": 65,
+                        "unsupported_chars": [
+                            "0",
+                            "2",
+                            "6"
+                        ],
+                        "reason": "LSTM 1.0 (65-char vocab) skipped cleanly without altering prompt — unsupported char(s): ['0', '2', '6']"
+                    },
+                    {
+                        "version_label": "GRU 1.0",
+                        "vocab_size": 65,
+                        "unsupported_chars": [
+                            "0",
+                            "2",
+                            "6"
+                        ],
+                        "reason": "GRU 1.0 (65-char vocab) skipped cleanly without altering prompt — unsupported char(s): ['0', '2', '6']"
+                    }
+                ]
+            }
+        ],
+        "temperature_sweep_shared_prompts": {
+            "0.5": {
+                "LSTM 1.0": {
+                    "unique_chars": 35.0,
+                    "word_count": 40.5,
+                    "type_token_ratio": 0.798562661498708,
+                    "repetition_rate_3gram": 0.18434343434343436,
+                    "most_common_word_ratio": 0.08141149870801034,
+                    "in_vocab_char_ratio": 1.0
+                },
+                "GRU 1.0": {
+                    "unique_chars": 27.5,
+                    "word_count": 41.25,
+                    "type_token_ratio": 0.7291144527986633,
+                    "repetition_rate_3gram": 0.2563131313131313,
+                    "most_common_word_ratio": 0.14770781119465332,
+                    "in_vocab_char_ratio": 1.0
+                },
+                "LSTM 2.0": {
+                    "unique_chars": 33.0,
+                    "word_count": 36.75,
+                    "type_token_ratio": 0.884009009009009,
+                    "repetition_rate_3gram": 0.15782828282828285,
+                    "most_common_word_ratio": 0.08164414414414414,
+                    "in_vocab_char_ratio": 1.0
+                },
+                "GRU 2.0": {
+                    "unique_chars": 35.75,
+                    "word_count": 38.25,
+                    "type_token_ratio": 0.9090060455192034,
+                    "repetition_rate_3gram": 0.12121212121212122,
+                    "most_common_word_ratio": 0.06515825035561879,
+                    "in_vocab_char_ratio": 1.0
+                }
+            },
+            "0.8": {
+                "LSTM 1.0": {
+                    "unique_chars": 41.75,
+                    "word_count": 40.25,
+                    "type_token_ratio": 0.9078850727543148,
+                    "repetition_rate_3gram": 0.10858585858585859,
+                    "most_common_word_ratio": 0.06800829083048386,
+                    "in_vocab_char_ratio": 1.0
+                },
+                "GRU 1.0": {
+                    "unique_chars": 37.25,
+                    "word_count": 37.25,
+                    "type_token_ratio": 0.9213963963963965,
+                    "repetition_rate_3gram": 0.1047979797979798,
+                    "most_common_word_ratio": 0.06679804804804804,
+                    "in_vocab_char_ratio": 1.0
+                },
+                "LSTM 2.0": {
+                    "unique_chars": 37.25,
+                    "word_count": 35.0,
+                    "type_token_ratio": 0.9444113230877937,
+                    "repetition_rate_3gram": 0.10479797979797979,
+                    "most_common_word_ratio": 0.04968404233110116,
+                    "in_vocab_char_ratio": 1.0
+                },
+                "GRU 2.0": {
+                    "unique_chars": 41.25,
+                    "word_count": 35.75,
+                    "type_token_ratio": 0.938030888030888,
+                    "repetition_rate_3gram": 0.06944444444444445,
+                    "most_common_word_ratio": 0.0625652963888258,
+                    "in_vocab_char_ratio": 1.0
+                }
+            },
+            "1.2": {
+                "LSTM 1.0": {
+                    "unique_chars": 39.25,
+                    "word_count": 34.0,
+                    "type_token_ratio": 0.9260752688172043,
+                    "repetition_rate_3gram": 0.08080808080808081,
+                    "most_common_word_ratio": 0.05842701205604431,
+                    "in_vocab_char_ratio": 1.0
+                },
+                "GRU 1.0": {
+                    "unique_chars": 39.5,
+                    "word_count": 34.5,
+                    "type_token_ratio": 0.9532262525683579,
+                    "repetition_rate_3gram": 0.0707070707070707,
+                    "most_common_word_ratio": 0.06315526052368158,
+                    "in_vocab_char_ratio": 1.0
+                },
+                "LSTM 2.0": {
+                    "unique_chars": 44.0,
+                    "word_count": 31.75,
+                    "type_token_ratio": 0.9774816176470589,
+                    "repetition_rate_3gram": 0.04545454545454545,
+                    "most_common_word_ratio": 0.04676407200811359,
+                    "in_vocab_char_ratio": 1.0
+                },
+                "GRU 2.0": {
+                    "unique_chars": 48.5,
+                    "word_count": 32.0,
+                    "type_token_ratio": 0.9591998415527828,
+                    "repetition_rate_3gram": 0.056818181818181816,
+                    "most_common_word_ratio": 0.06308179837591602,
+                    "in_vocab_char_ratio": 1.0
+                }
+            }
+        },
+        "v2_unpenalized_ablation_t0_8": {
+            "LSTM 2.0": {
+                "unique_chars": 33.5,
+                "word_count": 36.25,
+                "type_token_ratio": 0.8353338632750397,
+                "repetition_rate_3gram": 0.1388888888888889,
+                "in_vocab_char_ratio": 1.0
+            },
+            "GRU 2.0": {
+                "unique_chars": 29.5,
+                "word_count": 39.0,
+                "type_token_ratio": 0.804015246449457,
+                "repetition_rate_3gram": 0.16666666666666669,
+                "in_vocab_char_ratio": 1.0
+            }
+        },
+        "num_chars_per_generation": 200,
+        "base_seed": 42
+    }
+}

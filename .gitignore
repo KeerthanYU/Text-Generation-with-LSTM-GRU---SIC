@@ -20,13 +20,19 @@ env/
 data/raw/
 data/processed/*.npy
 data/processed/cleaned_text.txt
+data/processed_enhanced/*.npy
+data/processed_enhanced/*.txt
 
-# Allow vocabulary mappings and metadata inside data/processed/
+# Allow vocabulary mappings and metadata inside data/processed/ and data/processed_enhanced/
 !data/processed/.gitkeep
 !data/processed/char_to_id.json
 !data/processed/id_to_char.json
+!data/processed_enhanced/.gitkeep
+!data/processed_enhanced/char_to_id.json
+!data/processed_enhanced/id_to_char.json
+!data/processed_enhanced/dataset_manifest.json
 
-# Trained models: ignore temporary/other weights, keep official LSTM & GRU deliverables
+# Trained models: ignore temporary/other weights, keep official & enhanced LSTM/GRU deliverables
 models/*
 *.h5
 *.keras
@@ -38,6 +44,7 @@ models/*
 !models/README.md
 !models/*.keras
 !models/*_history.json
+!models/enhanced_config.json
 
 # Generated results: keep official committed evaluation reports and PNGs
 results/graphs/
@@ -46,6 +53,7 @@ results/graphs/
 !results/lstm_gru_comparison_metrics
 !results/lstm_gru_generation_analysis
 !results/*.png
+!results_enhanced/
 
 # Logs & temporary test caches
 *.log

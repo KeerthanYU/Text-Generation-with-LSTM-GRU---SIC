@@ -1,0 +1,154 @@
+{
+  "seed": 42,
+  "original_vocab_size": 65,
+  "expanded_vocab_size": 96,
+  "preserved_original_ids": true,
+  "added_characters": [
+    "\"",
+    "#",
+    "%",
+    "(",
+    ")",
+    "*",
+    "+",
+    "/",
+    "0",
+    "1",
+    "2",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "<",
+    "=",
+    ">",
+    "@",
+    "[",
+    "\\",
+    "]",
+    "^",
+    "_",
+    "`",
+    "{",
+    "|",
+    "}",
+    "~"
+  ],
+  "sequence_length": 160,
+  "splits": {
+    "train": {
+      "characters": 1647118,
+      "num_sequences": 823479,
+      "sequence_length": 160,
+      "stride": 2
+    },
+    "val": {
+      "characters": 206400,
+      "num_sequences": 206240,
+      "sequence_length": 160,
+      "stride": 1
+    },
+    "test": {
+      "characters": 200445,
+      "num_sequences": 200285,
+      "sequence_length": 160,
+      "stride": 1
+    }
+  },
+  "sources": {
+    "shakespeare": {
+      "hf_id": "sarnab/Shakespeare_Corpus",
+      "config": "default",
+      "category": "A: Literary / Creative",
+      "license": "MIT",
+      "usage_notes": "Hugging Face repository lists MIT license. Preserved for literary and creative cadence alongside original baseline compatibility.",
+      "records_total": 374,
+      "records_split": {
+        "train": 299,
+        "val": 37,
+        "test": 38
+      },
+      "chars_total": 439049,
+      "chars_split": {
+        "train": 350330,
+        "val": 47296,
+        "test": 41423
+      }
+    },
+    "wikitext2": {
+      "hf_id": "Salesforce/wikitext",
+      "config": "wikitext-2-raw-v1",
+      "category": "B: General Modern English (Encyclopedic)",
+      "license": "CC BY-SA 3.0 / GFDL",
+      "usage_notes": "Derived from Wikipedia; requires attribution and ShareAlike compliance if transformed dataset derivatives are redistributed.",
+      "records_total": 662,
+      "records_split": {
+        "train": 529,
+        "val": 66,
+        "test": 67
+      },
+      "chars_total": 437973,
+      "chars_split": {
+        "train": 353485,
+        "val": 44008,
+        "test": 40480
+      }
+    },
+    "tinystories": {
+      "hf_id": "roneneldan/TinyStories",
+      "config": "default",
+      "category": "B: General Modern English (Narrative)",
+      "license": "CDLA-Sharing-1.0",
+      "usage_notes": "Permits computational use (model training) and sharing; modified or published Enhanced Data must carry CDLA-Sharing-1.0.",
+      "records_total": 553,
+      "records_split": {
+        "train": 442,
+        "val": 55,
+        "test": 56
+      },
+      "chars_total": 438358,
+      "chars_split": {
+        "train": 350942,
+        "val": 44564,
+        "test": 42852
+      }
+    },
+    "oasst1": {
+      "hf_id": "OpenAssistant/oasst1",
+      "config": "default",
+      "category": "C: Conversational Dialogue",
+      "license": "Apache-2.0",
+      "usage_notes": "Permits research, modification, and commercial use with copyright and Apache-2.0 notice retention.",
+      "records_total": 1296,
+      "records_split": {
+        "train": 1036,
+        "val": 129,
+        "test": 131
+      },
+      "chars_total": 732819,
+      "chars_split": {
+        "train": 587751,
+        "val": 69960,
+        "test": 75108
+      }
+    }
+  },
+  "total_cleaned_characters": 2048199,
+  "character_frequency_summary": {
+    "total_unique_observed": 96,
+    "digits_present": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9"
+    ]
+  }
+}
