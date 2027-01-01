@@ -1,4 +1,4 @@
-"""SIC — Neural Text Studio: Liquid Glass AI Workspace for LSTM vs GRU."""
+"""SIC — Neural Text Studio: Editorial Stationery UI for LSTM vs GRU."""
 
 from __future__ import annotations
 
@@ -22,11 +22,11 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 try:
     from app.theme import (  # noqa: E402
-        brand_logo_svg,
         get_active_theme,
         get_theme_tokens,
-        inject_liquid_glass_theme,
-        render_glass_page_header,
+        inject_editorial_theme,
+        render_editorial_footer,
+        render_editorial_page_header,
         render_model_cards_grid,
         render_section_heading,
         style_altair_chart,
@@ -76,11 +76,11 @@ except ModuleNotFoundError:
     if str(APP_DIR) not in sys.path:
         sys.path.insert(0, str(APP_DIR))
     from theme import (  # type: ignore[no-redef] # noqa: E402
-        brand_logo_svg,
         get_active_theme,
         get_theme_tokens,
-        inject_liquid_glass_theme,
-        render_glass_page_header,
+        inject_editorial_theme,
+        render_editorial_footer,
+        render_editorial_page_header,
         render_model_cards_grid,
         render_section_heading,
         style_altair_chart,
@@ -132,12 +132,13 @@ except ModuleNotFoundError:
 # NAVIGATION & GRAPH MAPPING CONFIGURATION
 # ==========================================
 
+# Tuple: (internal nav_page state name, visible editorial numbered nav label)
 NAV_ITEMS: list[tuple[str, str]] = [
-    ("New Generation", ":material/edit_square:"),
-    ("Model Comparison", ":material/compare_arrows:"),
-    ("Evaluation & Analytics", ":material/analytics:"),
-    ("About Project", ":material/info:"),
-    ("Conversational AI", ":material/chat:"),
+    ("New Generation", "01  Generation"),
+    ("Model Comparison", "02  Comparison"),
+    ("Evaluation & Analytics", "03  Evaluation"),
+    ("About Project", "04  Models & Info"),
+    ("Conversational AI", "05  Dialogue"),
 ]
 
 MODEL_PARAM_COUNTS: dict[str, int] = {
@@ -172,7 +173,7 @@ GRAPH_TAB_MAPPING: dict[str, list[str]] = {
 st.set_page_config(
     page_title="SIC — Neural Text Studio",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
 
@@ -186,8 +187,8 @@ def _init_session_state(presets: dict[str, str]) -> None:
 
     defaults: dict[str, Any] = {
         "nav_page": "New Generation",
-        "ui_theme": "dark",
-        "ui_theme_toggle": "Dark",
+        "ui_theme": "light",
+        "ui_theme_toggle": "Light",
         "ui_reduced_motion": False,
         "prompt_text": default_prompt,
         "chat_history": [],
@@ -212,13 +213,13 @@ def _init_session_state(presets: dict[str, str]) -> None:
 
 
 def _sync_theme_from_toggle() -> None:
-    """Keep internal ui_theme token synced with sidebar Dark/Light toggle."""
-    choice = str(st.session_state.get("ui_theme_toggle", "Dark")).strip().lower()
-    st.session_state["ui_theme"] = "light" if choice == "light" else "dark"
+    """Keep internal ui_theme token synced with Parchment Light / Espresso Dark toggle."""
+    choice = str(st.session_state.get("ui_theme_toggle", "Light")).strip().lower()
+    st.session_state["ui_theme"] = "dark" if choice == "dark" else "light"
 
 
 def _start_new_generation() -> None:
-    """Start a fresh generation workspace while keeping models and settings intact."""
+    """Start a fresh generation folio while keeping models and settings intact."""
     st.session_state["active_turn_index"] = None
     st.session_state["last_generation"] = None
     st.session_state["chat_history"] = []
@@ -226,7 +227,7 @@ def _start_new_generation() -> None:
 
 
 def _clear_history() -> None:
-    """Clear conversation history without disturbing loaded models or settings."""
+    """Clear archived generations without disturbing loaded models or settings."""
     st.session_state["chat_history"] = []
     st.session_state["last_generation"] = None
     st.session_state["active_turn_index"] = None
@@ -259,7 +260,7 @@ def _restore_history_turn(turn_index: int) -> None:
 
 
 def _apply_starter_prompt(prompt_key: str, prompt_value: str) -> None:
-    """Populate a prompt text area from a starter suggestion chip."""
+    """Populate a prompt text area from a starter manuscript slip."""
     st.session_state[prompt_key] = prompt_value
 
 
@@ -275,11 +276,11 @@ def _navigate_to(page_name: str) -> None:
 
 
 # ==========================================
-# GLOBAL COLLAPSIBLE GLASS SIDEBAR
+# EDITORIAL MASTHEAD, TOP NAV & ARCHIVE DRAWER
 # ==========================================
 
-def _short_prompt_label(prompt_text: str, max_len: int = 24) -> str:
-    """Create a compact single-line label for sidebar history items."""
+def _short_prompt_label(prompt_text: str, max_len: int = 26) -> str:
+    """Create a compact single-line label for archive entries."""
     single_line = " ".join(prompt_text.split())
     if len(single_line) <= max_len:
         return single_line
@@ -287,7 +288,7 @@ def _short_prompt_label(prompt_text: str, max_len: int = 24) -> str:
 
 
 def _history_model_prefix(turn: dict[str, Any]) -> str:
-    """Return a concise version tag for sidebar history items."""
+    """Return a concise version tag for archive entries."""
     versions = turn.get("versions")
     if isinstance(versions, list) and len(versions) > 1:
         return f"CMP {len(versions)}"
@@ -296,66 +297,88 @@ def _history_model_prefix(turn: dict[str, Any]) -> str:
     return str(turn.get("mode", "LSTM 1.0"))
 
 
-def _render_sidebar() -> str:
-    """Render the collapsible Liquid Glass navigation sidebar with Settings & History."""
+def _render_editorial_navigation() -> str:
+    """Render top folio masthead, numbered navigation tabs, and collapsible archive/theme drawer."""
     active_page = str(st.session_state.get("nav_page", "New Generation"))
 
-    with st.sidebar:
-        st.markdown(
-            '<div class="sb-brand-card">'
-            f"<div>{brand_logo_svg()}</div>"
-            '<div><div class="sb-brand-primary">SIC</div>'
-            '<div class="sb-brand-sub">Neural Text Studio</div></div>'
-            "</div>",
-            unsafe_allow_html=True,
-        )
+    st.markdown(
+        '<div class="ed-masthead-bar">'
+        '<div class="ed-masthead-edge">№ 1.0 &amp; 2.0</div>'
+        '<div class="ed-masthead-mid">SIC — Neural Text Studio</div>'
+        '<div class="ed-masthead-edge">Team D · LSTM × GRU</div>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
 
+    with st.container(key="ed_top_nav"):
+        nav_cols = st.columns(len(NAV_ITEMS), gap="small")
+        for idx, (col, (page_key, display_label)) in enumerate(zip(nav_cols, NAV_ITEMS)):
+            with col:
+                is_active = active_page == page_key
+                st.button(
+                    display_label,
+                    type="primary" if is_active else "secondary",
+                    key=f"nav_btn_{idx}",
+                    on_click=_navigate_to,
+                    args=(page_key,),
+                    width="stretch",
+                )
+
+    history: list[dict[str, Any]] = st.session_state.get("chat_history", [])
+    loaded_set: set[str] = st.session_state.get("loaded_models", set())
+    status_text = (
+        f"Models Ready ({', '.join(sorted(loaded_set))})"
+        if loaded_set
+        else "4 Checkpoints Ready"
+    )
+
+    u_new, u_status, u_drawer = st.columns([1.15, 1.85, 3.0], vertical_alignment="top")
+    with u_new:
         st.button(
-            "New generation",
+            "New Folio",
             icon=":material/add:",
             key="new_gen_btn",
             on_click=_start_new_generation,
             width="stretch",
         )
-
-        st.markdown('<div class="sb-section-title">Workspace</div>', unsafe_allow_html=True)
-        for idx, (page_label, page_icon) in enumerate(NAV_ITEMS):
-            is_active = active_page == page_label
-            st.button(
-                page_label,
-                icon=page_icon,
-                type="primary" if is_active else "secondary",
-                key=f"nav_btn_{idx}",
-                on_click=_navigate_to,
-                args=(page_label,),
-                width="stretch",
-            )
-
-        st.divider()
-        st.markdown('<div class="sb-section-title">Generation History</div>', unsafe_allow_html=True)
-        history: list[dict[str, Any]] = st.session_state.get("chat_history", [])
-        if history:
-            recent_indices = list(reversed(range(len(history))))[:5]
-            for turn_idx in recent_indices:
-                turn = history[turn_idx]
-                versions = list(turn.get("versions") or [turn.get("mode", "LSTM 1.0")])
-                tag = _history_model_prefix(turn)
-                label = f"{tag} · {_short_prompt_label(turn['prompt'])}"
-                has_lstm = any("LSTM" in v for v in versions)
-                has_gru = any("GRU" in v for v in versions)
-                indicator_html = (
-                    '<span class="sb-hist-dot-lstm">●</span><span class="sb-hist-dot-gru">●</span>'
-                    if (has_lstm and has_gru)
-                    else (
-                        '<span class="sb-hist-dot-lstm">●</span>'
-                        if has_lstm
-                        else '<span class="sb-hist-dot-gru">●</span>'
-                    )
+    with u_status:
+        st.markdown(
+            f'<div class="ed-status-badge"><span class="ed-status-dot"></span>'
+            f"<span>{html.escape(status_text)}</span></div>",
+            unsafe_allow_html=True,
+        )
+    with u_drawer:
+        drawer_title = (
+            f"Archive ({len(history)}) · Theme & Settings"
+            if history
+            else "Archive · Theme & Settings"
+        )
+        with st.expander(drawer_title, icon=":material/tune:", expanded=False):
+            s1, s2 = st.columns([1.4, 1.0], vertical_alignment="center")
+            with s1:
+                st.radio(
+                    "Paper Finish",
+                    options=["Light", "Dark"],
+                    horizontal=True,
+                    key="ui_theme_toggle",
+                    on_change=_sync_theme_from_toggle,
+                    help="Switch between Warm Parchment (Light) and Deep Espresso (Dark).",
                 )
-                c_dot, c_btn = st.columns([0.16, 0.84], vertical_alignment="center")
-                with c_dot:
-                    st.markdown(indicator_html, unsafe_allow_html=True)
-                with c_btn:
+            with s2:
+                st.checkbox(
+                    "Reduce motion",
+                    key="ui_reduced_motion",
+                    help="Disable marquee scroll, seal spin, and reveal motion.",
+                )
+
+            if history:
+                st.divider()
+                st.caption("Recent Generation History (click any entry to restore)")
+                recent_indices = list(reversed(range(len(history))))[:5]
+                for turn_idx in recent_indices:
+                    turn = history[turn_idx]
+                    tag = _history_model_prefix(turn)
+                    label = f"{tag} · {_short_prompt_label(turn['prompt'])}"
                     st.button(
                         label,
                         key=f"hist_btn_{turn_idx}",
@@ -363,51 +386,15 @@ def _render_sidebar() -> str:
                         args=(turn_idx,),
                         width="stretch",
                     )
-            st.button(
-                "Clear history",
-                icon=":material/delete_sweep:",
-                key="clear_history_btn",
-                on_click=_clear_history,
-                width="stretch",
-            )
-        else:
-            st.markdown(
-                '<div class="sb-empty-history">No generations yet. Prompt outputs will appear here.</div>',
-                unsafe_allow_html=True,
-            )
-
-        st.divider()
-        with st.expander("Settings", icon=":material/settings:", expanded=False):
-            st.radio(
-                "Theme",
-                options=["Dark", "Light"],
-                horizontal=True,
-                key="ui_theme_toggle",
-                on_change=_sync_theme_from_toggle,
-            )
-            st.checkbox(
-                "Reduce motion",
-                key="ui_reduced_motion",
-                help="Disable ambient background drift and reveal transitions.",
-            )
-
-        loaded_set: set[str] = st.session_state.get("loaded_models", set())
-        if loaded_set:
-            loaded_str = ", ".join(sorted(loaded_set))
-            status_text = f"Models Ready ({loaded_str})"
-        else:
-            status_text = "Models Ready"
-
-        st.markdown(
-            f'<div class="sb-status-row">'
-            f'<span class="sb-status-dot"></span>'
-            f"<span>{html.escape(status_text)}</span>"
-            "</div>"
-            '<div class="sb-footer-note">'
-            "Samsung Innovation Campus<br>Team D Capstone"
-            "</div>",
-            unsafe_allow_html=True,
-        )
+                st.button(
+                    "Clear history",
+                    icon=":material/delete_sweep:",
+                    key="clear_history_btn",
+                    on_click=_clear_history,
+                    width="stretch",
+                )
+            else:
+                st.caption("No archived prompt runs yet. Generations from 01 Generation appear here.")
 
     return str(st.session_state.get("nav_page", "New Generation"))
 
@@ -417,7 +404,7 @@ def _render_sidebar() -> str:
 # ==========================================
 
 def _render_model_badge(model_name: str, show_params: bool = False) -> None:
-    """Render theme-aware LSTM or GRU identity pill."""
+    """Render oxblood (LSTM) or forest green (GRU) editorial pill."""
     cls = "model-badge-lstm" if model_name == "LSTM" else "model-badge-gru"
     params = f" · {MODEL_PARAM_COUNTS[model_name]:,} params" if show_params else ""
     st.markdown(
@@ -467,12 +454,12 @@ def _render_model_comparison_page(
     active_theme = get_active_theme()
     tokens = get_theme_tokens(active_theme)
 
-    render_glass_page_header(
+    render_editorial_page_header(
         "Model Comparison",
         "Compare Original Version 1.0 (Shakespeare) and Enhanced Version 2.0 (Modern & Chat) "
         "models on identical inputs while keeping each model's vocabulary and context isolated.",
-        icon_name="git_compare",
-        badge_text="Multi-Version Inference Workbench",
+        eyebrow="FOLIO 02 · SIDE-BY-SIDE SPECIMENS",
+        emphasis_word="Comparison",
     )
 
     selected_preview = list(st.session_state.get("compare_models_multiselect", ["LSTM 1.0", "GRU 1.0"]))
@@ -674,7 +661,7 @@ def _render_model_comparison_page(
         skipped_comp = list(comp_data.get("skipped") or [])
 
         if len(ordered_results) >= 1:
-            render_section_heading("Generated Outputs", icon_name="sparkles")
+            render_section_heading("Generated Outputs", index_label="I.")
             if skipped_comp:
                 skip_lines = "\n".join(f"- {s['reason']}" for s in skipped_comp)
                 st.info(f"**Generated successfully:** {', '.join(ordered_keys)}")
@@ -683,7 +670,6 @@ def _render_model_comparison_page(
                 st.caption(f"Generated successfully: {', '.join(ordered_keys)}")
             render_generation_grid(ordered_results, key_prefix="comp_page", show_params=True)
 
-            # Live comparison KPI strip computed strictly from actual outputs.
             fastest = max(ordered_results, key=lambda r: r.chars_per_second)
             highest_ttr = max(ordered_results, key=lambda r: float(r.metrics["type_token_ratio"]))
             lowest_rep = min(ordered_results, key=lambda r: float(r.metrics["repetition_rate_3gram"]))
@@ -693,7 +679,7 @@ def _render_model_comparison_page(
                     '<div class="kpi-card">'
                     '<div class="kpi-label">Fastest CPU Throughput</div>'
                     f'<div class="kpi-values">{html.escape(fastest.model_version or fastest.model_name)}<br>'
-                    f'<span style="color:{tokens["accent_cyan_text"]};">{fastest.chars_per_second:.1f} chars/s</span>'
+                    f'<span style="color:{tokens["ox"]};">{fastest.chars_per_second:.1f} chars/s</span>'
                     "</div></div>",
                     unsafe_allow_html=True,
                 )
@@ -702,7 +688,7 @@ def _render_model_comparison_page(
                     '<div class="kpi-card">'
                     '<div class="kpi-label">Highest Word Diversity (TTR)</div>'
                     f'<div class="kpi-values">{html.escape(highest_ttr.model_version or highest_ttr.model_name)}<br>'
-                    f'<span style="color:{tokens["accent_blue_text"]};">{float(highest_ttr.metrics["type_token_ratio"]):.4f}</span>'
+                    f'<span style="color:{tokens["forest"]};">{float(highest_ttr.metrics["type_token_ratio"]):.4f}</span>'
                     "</div></div>",
                     unsafe_allow_html=True,
                 )
@@ -711,12 +697,12 @@ def _render_model_comparison_page(
                     '<div class="kpi-card">'
                     '<div class="kpi-label">Lowest 3-Gram Repetition</div>'
                     f'<div class="kpi-values">{html.escape(lowest_rep.model_version or lowest_rep.model_name)}<br>'
-                    f'<span style="color:{tokens["accent_violet_text"]};">{float(lowest_rep.metrics["repetition_rate_3gram"]):.4f}</span>'
+                    f'<span style="color:{tokens["gold"]};">{float(lowest_rep.metrics["repetition_rate_3gram"]):.4f}</span>'
                     "</div></div>",
                     unsafe_allow_html=True,
                 )
 
-            render_section_heading("Comparison Statistics", icon_name="bar_chart_3")
+            render_section_heading("Comparison Statistics", index_label="II.")
             live_chart_rows = [
                 {
                     "Model": r.model_version or r.model_name,
@@ -728,20 +714,20 @@ def _render_model_comparison_page(
             ]
             live_df = pd.DataFrame(live_chart_rows)
             ver_colors = {
-                "LSTM 1.0": tokens["lstm_color"],
-                "GRU 1.0": tokens["gru_color"],
-                "LSTM 2.0": tokens["accent_violet_text"],
-                "GRU 2.0": tokens["accent_cyan_text"],
+                "LSTM 1.0": tokens["ox"],
+                "GRU 1.0": tokens["forest"],
+                "LSTM 2.0": tokens["gold"],
+                "GRU 2.0": tokens["ox_deep"],
             }
             live_scale = alt.Scale(
                 domain=live_df["Model"].tolist(),
-                range=[ver_colors.get(m, tokens["accent_blue"]) for m in live_df["Model"].tolist()],
+                range=[ver_colors.get(m, tokens["ox"]) for m in live_df["Model"].tolist()],
             )
             ch_l, ch_r = st.columns(2, gap="large")
             with ch_l:
                 speed_bar = style_altair_chart(
                     alt.Chart(live_df)
-                    .mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6)
+                    .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
                     .encode(
                         x=alt.X("Model:N", sort=None, title="Model Version"),
                         y=alt.Y("Speed (chars/s):Q", title="Throughput (chars/s)"),
@@ -755,7 +741,7 @@ def _render_model_comparison_page(
             with ch_r:
                 div_bar = style_altair_chart(
                     alt.Chart(live_df)
-                    .mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6)
+                    .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
                     .encode(
                         x=alt.X("Model:N", sort=None, title="Model Version"),
                         y=alt.Y("Word Diversity (TTR):Q", scale=alt.Scale(domain=[0, 1.05]), title="Word Diversity (TTR)"),
@@ -802,7 +788,7 @@ def _render_model_comparison_page(
                 on_click="ignore",
             )
     else:
-        st.caption("Click Compare Models above or run Compare Models from New Generation to inspect outputs.")
+        st.caption("Click Compare Models above or run Compare Models from 01 Generation to inspect outputs.")
 
     with st.expander("Model architecture specifications (Versions 1.0 & 2.0)", expanded=False):
         arch_rows: list[dict[str, str]] = [
@@ -864,14 +850,14 @@ def _render_model_comparison_page(
 # ==========================================
 
 def _render_kpi_card(col: Any, label: str, lstm_val: str, gru_val: str, tokens: dict[str, str]) -> None:
-    """Render a compact dual-model Liquid Glass KPI box."""
+    """Render an archival dual-model KPI cardstock block."""
     with col:
         st.markdown(
             '<div class="kpi-card">'
             f'<div class="kpi-label">{html.escape(label)}</div>'
             '<div class="kpi-values">'
-            f'<span style="color:{tokens["lstm_color"]}; font-weight:600;">LSTM</span> {html.escape(lstm_val)}<br>'
-            f'<span style="color:{tokens["gru_color"]}; font-weight:600;">GRU</span> &nbsp;{html.escape(gru_val)}'
+            f'<span style="color:{tokens["ox"]}; font-weight:600;">LSTM</span> {html.escape(lstm_val)}<br>'
+            f'<span style="color:{tokens["forest"]}; font-weight:600;">GRU</span> &nbsp;{html.escape(gru_val)}'
             "</div></div>",
             unsafe_allow_html=True,
         )
@@ -913,7 +899,7 @@ def _render_tab_training_convergence(
 
     conv_scale = alt.Scale(
         domain=["LSTM Train", "LSTM Validation", "GRU Train", "GRU Validation"],
-        range=[tokens["lstm_color"], tokens["accent_violet_text"], tokens["gru_color"], "#2DD4BF"],
+        range=[tokens["ox"], tokens["gold"], tokens["forest"], tokens["blush"]],
     )
 
     c_loss, c_acc = st.columns(2, gap="large")
@@ -1004,13 +990,13 @@ def _render_tab_diversity_sampling(
                 }
             )
     summary_df = pd.DataFrame(rows)
-    model_scale = alt.Scale(domain=["LSTM", "GRU"], range=[tokens["lstm_color"], tokens["gru_color"]])
+    model_scale = alt.Scale(domain=["LSTM", "GRU"], range=[tokens["ox"], tokens["forest"]])
 
     c_ttr, c_rep = st.columns(2, gap="large")
     with c_ttr:
         ttr_chart = style_altair_chart(
             alt.Chart(summary_df)
-            .mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5)
+            .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
             .encode(
                 x=alt.X("Temperature:N", title="Sampling Temperature"),
                 y=alt.Y("Word Diversity (TTR):Q", scale=alt.Scale(domain=[0, 1])),
@@ -1027,7 +1013,7 @@ def _render_tab_diversity_sampling(
     with c_rep:
         rep_chart = style_altair_chart(
             alt.Chart(summary_df)
-            .mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5)
+            .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
             .encode(
                 x=alt.X("Temperature:N", title="Sampling Temperature"),
                 y=alt.Y("3-Gram Rep Rate:Q"),
@@ -1094,7 +1080,7 @@ def _render_tab_diagnostics_and_all(
     )
     st.dataframe(diag_df, hide_index=True, width="stretch")
 
-    render_section_heading("All 11 Evaluation Graphs", icon_name="bar_chart_3", level=3)
+    render_section_heading("All 11 Evaluation Graphs", index_label="II.", level=3)
     _render_png_grid(graphs)
 
 
@@ -1103,7 +1089,7 @@ def _render_stage4_kpi_card(
     title: str,
     lines: list[tuple[str, str, str]],
 ) -> None:
-    """Render a compact 4-version Stage 4 KPI glass card with consistent colors."""
+    """Render a compact 4-version Stage 4 KPI cardstock block."""
     rows_html = "".join(
         f'<div><span style="color:{color}; font-weight:600;">{html.escape(label)}</span> '
         f"<span>{html.escape(val)}</span></div>"
@@ -1124,17 +1110,17 @@ def _render_stage4_evaluation_section(
     active_theme: str,
     tokens: dict[str, str],
 ) -> None:
-    """Render the comprehensive Stage 4 four-model benchmark dashboard."""
+    """Render the comprehensive Stage 4 four-model benchmark ledger."""
     summary = stage4_bundle["summary"]
     models_data = summary["models"]
     common_meta = summary.get("common_eval_metadata", {})
     gen_quality = summary.get("generation_quality", {})
     versions = ["LSTM 1.0", "GRU 1.0", "LSTM 2.0", "GRU 2.0"]
     version_colors = {
-        "LSTM 1.0": tokens["lstm_color"],
-        "GRU 1.0": tokens["gru_color"],
-        "LSTM 2.0": tokens["accent_violet_text"],
-        "GRU 2.0": "#38BDF8" if active_theme == "dark" else "#0284C7",
+        "LSTM 1.0": tokens["ox"],
+        "GRU 1.0": tokens["forest"],
+        "LSTM 2.0": tokens["gold"],
+        "GRU 2.0": "#A35D38" if active_theme == "light" else "#DFA283",
     }
     version_scale = alt.Scale(
         domain=versions,
@@ -1241,7 +1227,7 @@ def _render_stage4_evaluation_section(
         )
     df = pd.DataFrame(rows)
 
-    render_section_heading("Four-Model Performance Comparison", icon_name="bar_chart_3")
+    render_section_heading("Four-Model Performance Comparison", index_label="I.")
     display_cols = [
         "Model",
         "Vocab",
@@ -1263,7 +1249,7 @@ def _render_stage4_evaluation_section(
     with c1:
         loss_chart = style_altair_chart(
             alt.Chart(df)
-            .mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5)
+            .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
             .encode(
                 x=alt.X("Model:N", sort=versions, title="Model Version"),
                 y=alt.Y("Native Test Loss:Q", title="Native Held-Out Loss (nats)"),
@@ -1279,7 +1265,7 @@ def _render_stage4_evaluation_section(
     with c2:
         com_chart = style_altair_chart(
             alt.Chart(df)
-            .mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5)
+            .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
             .encode(
                 x=alt.X("Model:N", sort=versions, title="Model Version"),
                 y=alt.Y("Common 100-Pos Loss:Q", title="Common Leak-Free Loss (nats)"),
@@ -1296,7 +1282,7 @@ def _render_stage4_evaluation_section(
     with c3:
         size_chart = style_altair_chart(
             alt.Chart(df)
-            .mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5)
+            .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
             .encode(
                 x=alt.X("Model:N", sort=versions, title="Model Version"),
                 y=alt.Y("Size (MB):Q", title="Checkpoint File Size (MB)"),
@@ -1312,7 +1298,7 @@ def _render_stage4_evaluation_section(
     with c4:
         speed_chart = style_altair_chart(
             alt.Chart(df)
-            .mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5)
+            .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
             .encode(
                 x=alt.X("Model:N", sort=versions, title="Model Version"),
                 y=alt.Y("Gen Speed (chars/s):Q", title="Throughput (chars/s)"),
@@ -1328,7 +1314,7 @@ def _render_stage4_evaluation_section(
     sweep = gen_quality.get("temperature_sweep_shared_prompts", {})
     raw_v2 = gen_quality.get("v2_unpenalized_ablation_t0_8", {})
     if sweep:
-        render_section_heading("Generation Diversity Across All Four Versions", icon_name="sliders")
+        render_section_heading("Generation Diversity Across All Four Versions", index_label="II.")
         div_rows: list[dict[str, Any]] = []
         for temp_key, per_ver in sweep.items():
             for ver in versions:
@@ -1413,7 +1399,7 @@ def _render_stage4_evaluation_section(
                         )
                         st.code(item["full_text"], language=None, wrap_lines=True)
 
-    render_section_heading("Evaluation Methodology & Limitations", icon_name="shield_check")
+    render_section_heading("Evaluation Methodology & Limitations", index_label="III.")
     m_left, m_right = st.columns(2, gap="large")
     with m_left:
         st.markdown(
@@ -1432,7 +1418,7 @@ def _render_stage4_evaluation_section(
 
     stage4_graphs = stage4_bundle.get("graphs", [])
     if stage4_graphs:
-        render_section_heading("Stage 4 Evaluation Visuals", icon_name="bar_chart_3")
+        render_section_heading("Stage 4 Evaluation Visuals", index_label="IV.")
         _render_png_grid(stage4_graphs)
 
     report_texts = cached_load_stage4_report_texts()
@@ -1463,11 +1449,11 @@ def _render_evaluation_page() -> None:
     active_theme = get_active_theme()
     tokens = get_theme_tokens(active_theme)
 
-    render_glass_page_header(
+    render_editorial_page_header(
         "Evaluation & Analytics",
         "Compare all four trained model versions (LSTM/GRU 1.0 & 2.0) or inspect the Version 1.0 baseline study.",
-        icon_name="bar_chart_3",
-        badge_text="Controlled Metrics & Training Visuals",
+        eyebrow="FOLIO 03 · BENCHMARKS & ARCHIVAL PLOTS",
+        emphasis_word="Analytics",
     )
 
     stage4_bundle: dict[str, Any] | None = None
@@ -1654,13 +1640,13 @@ def _render_about_page() -> None:
 
     with st.container():
         st.markdown('<div class="narrow-column">', unsafe_allow_html=True)
-        render_glass_page_header(
+        render_editorial_page_header(
             "About SIC — Neural Text Studio",
             "<strong>Character-Level Neural Text Generation using LSTM and GRU</strong> — "
             "Samsung Innovation Campus (SIC) Team D Capstone Project comparing recurrent architectures "
             "across Shakespearean (Version 1.0) and multi-domain English/dialogue (Version 2.0) corpora.",
-            icon_name="book_open",
-            badge_text="Model Information & Capstone Dossier",
+            eyebrow="FOLIO 04 · MODEL ARCHITECTURE & ARCHIVE",
+            emphasis_word="Studio",
         )
 
         labels = [
@@ -1679,7 +1665,7 @@ def _render_about_page() -> None:
             unsafe_allow_html=True,
         )
 
-        render_section_heading("Project Overview & Training Pipeline", icon_name="layers")
+        render_section_heading("Project Overview & Training Pipeline", index_label="I.")
         st.markdown(
             "This project models text at the **individual character level** using autoregressive next-character "
             "prediction (`SparseCategoricalCrossentropy(from_logits=True)`). Every input sequence predicts shifted "
@@ -1696,17 +1682,17 @@ def _render_about_page() -> None:
         for col, step_name in zip(
             p_cols,
             [
-                "1. Corpus & Cleaning",
-                "2. Vocab & Sequences",
-                "3. 1.0 & 2.0 Training",
-                "4. Stage 4 Fair Eval",
-                "5. Neural Text Studio",
+                "01. Corpus & Clean",
+                "02. Vocab & Seq",
+                "03. 1.0 & 2.0 Train",
+                "04. Fair Eval",
+                "05. Editorial UI",
             ],
         ):
             with col:
                 st.markdown(f'<div class="pipeline-step">{step_name}</div>', unsafe_allow_html=True)
 
-        render_section_heading("Model Versions & Architecture Comparison", icon_name="cpu")
+        render_section_heading("Model Versions & Architecture Comparison", index_label="II.")
         render_model_cards_grid(MODEL_VERSION_SPECS, active_versions=list(ALL_MODEL_VERSIONS))
 
         model_rows: list[dict[str, str]] = []
@@ -1751,7 +1737,7 @@ def _render_about_page() -> None:
                 unsafe_allow_html=True,
             )
 
-        render_section_heading("Dataset Sources & Licenses", icon_name="book_open")
+        render_section_heading("Dataset Sources & Licenses", index_label="III.")
         ds_rows: list[dict[str, str]] = [
             {
                 "Dataset Source": v1_ds["dataset_id"],
@@ -1788,7 +1774,7 @@ def _render_about_page() -> None:
                 f"{sp['val']['num_sequences']:,} val, {sp['test']['num_sequences']:,} test sequences."
             )
 
-        render_section_heading("Team Contributions (Samsung Innovation Campus · Team D)", icon_name="sparkles")
+        render_section_heading("Team Contributions (Samsung Innovation Campus · Team D)", index_label="IV.")
         st.caption(
             "Baseline Version 1.0 roles reflect committed project records (`README.md` / `docs/meeting_notes.md`). "
             "Cells marked with `[Editable placeholder: ...]` can be updated directly below for presentation without "
@@ -1814,7 +1800,7 @@ def _render_about_page() -> None:
             on_click=_reset_team_placeholders,
         )
 
-        render_section_heading("Model Limitations & Scope", icon_name="shield_check")
+        render_section_heading("Model Limitations & Scope", index_label="V.")
         lim1, lim2 = st.columns(2, gap="large")
         with lim1:
             st.markdown(
@@ -1831,18 +1817,12 @@ def _render_about_page() -> None:
                 "- **Automated Text Metrics:** Higher TTR can reflect noisy invented words at high temperatures."
             )
 
-        render_section_heading("GitHub Repository & Reproducibility", icon_name="terminal")
+        render_section_heading("GitHub Repository & Reproducibility", index_label="VI.")
         st.markdown(
             f"- **GitHub Repository:** [{PROJECT_GITHUB_URL}]({PROJECT_GITHUB_URL})\n"
             "- **Run Streamlit App Locally:** `streamlit run app/app.py`\n"
             "- **Reproduce Stage 4 Evaluation:** `python -m src.stage4_evaluation`\n"
             "- **Run Automated Test Suite:** `python -m unittest discover -s tests -v`"
-        )
-
-        st.divider()
-        st.caption(
-            "Built with Python, TensorFlow/Keras, NumPy, Pandas, Altair, Matplotlib, and Streamlit · "
-            "Samsung Innovation Campus (Team D)"
         )
         st.markdown("</div>", unsafe_allow_html=True)
 
@@ -1857,20 +1837,20 @@ def main() -> None:
         char_to_id, id_to_char = cached_load_vocabularies()
         presets = get_preset_prompts(char_to_id)
     except FileNotFoundError as err:
-        inject_liquid_glass_theme(theme="dark", reduced_motion=False)
+        inject_editorial_theme(theme="light", reduced_motion=False)
         st.error(f"Required vocabulary file not found: {err}")
         return
     except Exception:
-        inject_liquid_glass_theme(theme="dark", reduced_motion=False)
+        inject_editorial_theme(theme="light", reduced_motion=False)
         st.error("Failed to load character vocabulary mappings.")
         return
 
     _init_session_state(presets)
-    inject_liquid_glass_theme(
+    inject_editorial_theme(
         theme=get_active_theme(),
         reduced_motion=bool(st.session_state.get("ui_reduced_motion", False)),
     )
-    active_page = _render_sidebar()
+    active_page = _render_editorial_navigation()
 
     if active_page == "New Generation":
         _render_new_generation_page(char_to_id, id_to_char, presets)
@@ -1882,6 +1862,8 @@ def main() -> None:
         render_conversational_ai_page()
     else:
         _render_about_page()
+
+    render_editorial_footer()
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Multi-turn Conversational AI page using Enhanced character-level LSTM and GRU."""
+"""Multi-turn Conversational AI page styled in archival letterpress aesthetics."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 try:
-    from app.theme import lucide_svg, render_glass_page_header  # noqa: E402
+    from app.theme import render_editorial_page_header, render_section_heading  # noqa: E402
     from app.ui_helpers import (  # noqa: E402
         CHAT_STARTER_PROMPTS,
         CONVERSATIONAL_MODEL_VERSIONS,
@@ -48,7 +48,7 @@ try:
 except ModuleNotFoundError:
     if str(APP_DIR) not in sys.path:
         sys.path.insert(0, str(APP_DIR))
-    from theme import lucide_svg, render_glass_page_header  # type: ignore[no-redef] # noqa: E402
+    from theme import render_editorial_page_header, render_section_heading  # type: ignore[no-redef] # noqa: E402
     from ui_helpers import (  # type: ignore[no-redef] # noqa: E402
         CHAT_STARTER_PROMPTS,
         CONVERSATIONAL_MODEL_VERSIONS,
@@ -112,26 +112,13 @@ def _ensure_chat_state() -> None:
 
 
 def _render_chat_welcome(char_to_id: dict[str, int]) -> None:
-    """Render Liquid Glass welcome heading and starter conversation chips."""
+    """Render starter exchange slips when conversation thread is empty."""
     try:
         starters = get_chat_starter_prompts(char_to_id)
     except Exception:
         starters = dict(CHAT_STARTER_PROMPTS)
 
-    kicker_svg = lucide_svg("message_square", size=14, stroke_width=2.0)
-    st.markdown(
-        '<div class="welcome-wrap">'
-        f'<div class="hero-kicker">{kicker_svg}<span>Enhanced v2.0 Dialogue Workspace</span></div>'
-        '<h1 class="welcome-title">Conversational AI (Character-Level)</h1>'
-        '<p class="welcome-subtitle">'
-        "Test local multi-turn pattern generation (<code>USER:</code> / <code>ASSISTANT:</code> over a "
-        "160-character context) using our Enhanced <strong>LSTM 2.0</strong> and "
-        "<strong>GRU 2.0</strong> recurrent networks."
-        "</p>"
-        "</div>",
-        unsafe_allow_html=True,
-    )
-
+    render_section_heading("Dialogue Starter Slips", index_label="I.")
     with st.container(key="chat_starter_chips"):
         cols = st.columns(len(starters))
         for idx, (col, (label, msg)) in enumerate(zip(cols, starters.items())):
@@ -146,36 +133,40 @@ def _render_chat_welcome(char_to_id: dict[str, int]) -> None:
 
 
 def _render_chat_turns(turns: list[dict[str, Any]]) -> None:
-    """Render chronological USER/ASSISTANT turns in frosted Liquid Glass panels."""
+    """Render chronological USER/ASSISTANT exchange slips."""
+    render_section_heading("Dialogue Exchange Ledger", index_label="I.")
     for idx, turn in enumerate(turns):
         safe_user = html.escape(turn["user_message"])
         st.markdown(
-            f'<div class="user-prompt-row">'
+            '<div class="user-prompt-row">'
             f'<div class="user-prompt-bubble">{safe_user}'
             f'<div class="user-prompt-meta">USER · Turn {idx + 1}</div>'
-            f"</div></div>",
+            "</div></div>",
             unsafe_allow_html=True,
         )
 
         m_name = turn["model_name"]
         m_version = turn.get("model_version") or f"{m_name} 2.0"
         badge_cls = "model-badge-lstm" if m_name == "LSTM" else "model-badge-gru"
-        icon_html = lucide_svg("cpu" if m_name == "LSTM" else "zap", size=12, stroke_width=2.0)
+        slip_cls = "output-slip-card-lstm" if m_name == "LSTM" else "output-slip-card-gru"
 
         seed_txt = f"Seed {turn['random_seed']}" if turn["random_seed"] is not None else "Random"
         elapsed = float(turn.get("elapsed_seconds", 0.0))
         cps = (turn["num_chars_generated"] / elapsed) if elapsed > 0 else 0.0
 
         st.markdown(
-            '<div class="output-glass-panel">'
-            f'<div><span class="model-badge {badge_cls}">{icon_html}<span>{html.escape(m_version)}</span></span></div>'
+            f'<div class="output-slip-card {slip_cls}">'
+            '<div class="slip-header-row">'
+            f'<div><span class="model-badge {badge_cls}">{html.escape(m_version)}</span></div>'
+            '<div class="slip-edition">ASSISTANT REPLY · 2.0</div>'
+            "</div>"
             f'<div class="generated-prose">{html.escape(turn["reply"])}</div>'
-            f'<div class="inline-meta">'
+            '<div class="inline-meta">'
             f"{turn['num_chars_generated']} chars · {elapsed:.2f}s ({cps:.1f} chars/s) · "
             f"Temp {turn['temperature']:.2f} · Top-K {turn['top_k'] or 'Off'} · "
             f"Rep {turn['repetition_penalty']:.2f} · Context {turn['context_chars_used']}/{ENHANCED_SEQUENCE_LENGTH} chars · "
             f"Stop: {turn['stop_reason']} · {seed_txt}"
-            f"</div></div>",
+            "</div></div>",
             unsafe_allow_html=True,
         )
         with st.container(
@@ -194,12 +185,12 @@ def render_conversational_ai_page() -> None:
     """Render Page 5: transparent character-level LSTM/GRU Conversational AI workspace."""
     _ensure_chat_state()
 
-    render_glass_page_header(
+    render_editorial_page_header(
         "Conversational AI",
         "Interactive character-level <code>USER:</code> / <code>ASSISTANT:</code> pattern generation powered by "
         "<strong>LSTM 2.0</strong> and <strong>GRU 2.0</strong> (96-char vocabulary, 160-char context window).",
-        icon_name="message_square",
-        badge_text="Local RNN Dialogue Mode",
+        eyebrow="FOLIO 05 · LOCAL DIALOGUE",
+        emphasis_word="AI",
     )
 
     try:
@@ -222,13 +213,14 @@ def render_conversational_ai_page() -> None:
 
     chat_thread_slot = st.container(key="chat_thread_container")
 
+    render_section_heading("Dialogue Composer", index_label="II.")
     with st.container(border=True, key="chat_composer"):
         user_msg = st.text_area(
             "Your Message",
             key="chat_input_text",
-            height=82,
+            height=84,
             label_visibility="collapsed",
-            placeholder="Ask a short question or start a greeting (printable ASCII, newlines supported)...",
+            placeholder="Write a greeting or short prompt (printable ASCII, newlines supported)...",
         )
 
         msg_stripped = user_msg.strip()
@@ -332,7 +324,7 @@ def render_conversational_ai_page() -> None:
             spec = get_model_version_spec(model_choice)
             if spec.generation != "2.0":
                 raise ValueError(f"Conversational AI requires a Version 2.0 model, got {model_choice!r}.")
-            with st.spinner(f"Synthesizing reply with {spec.version_label}..."):
+            with st.spinner(f"Composing reply with {spec.version_label}..."):
                 enh_model = cached_load_enhanced_model(spec.architecture)
                 st.session_state["loaded_models"].add(spec.version_label)
                 reply_res = generate_chat_reply(

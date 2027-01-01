@@ -2,24 +2,17 @@
 toolbarMode = "minimal"
 
 [theme]
-base = "dark"
-primaryColor = "#3B82F6"
-backgroundColor = "#070B14"
-secondaryBackgroundColor = "#0F172A"
-textColor = "#F8FAFC"
-borderColor = "#1E293B"
+base = "light"
+primaryColor = "#741B1D"
+backgroundColor = "#F6EEDF"
+secondaryBackgroundColor = "#FCF8EF"
+textColor = "#2B1B14"
+borderColor = "#D8C3A0"
 font = "sans serif"
-baseRadius = "14px"
+baseRadius = "10px"
 buttonRadius = "999px"
-showSidebarBorder = true
-chartCategoricalColors = ["#3B82F6", "#06B6D4", "#8B5CF6", "#38BDF8", "#A78BFA", "#2DD4BF"]
-
-[theme.sidebar]
-backgroundColor = "#0B1120"
-secondaryBackgroundColor = "#111A2E"
-textColor = "#F8FAFC"
-primaryColor = "#3B82F6"
-borderColor = "#1E293B"
+showSidebarBorder = false
+chartCategoricalColors = ["#741B1D", "#22392B", "#B88A3A", "#581315", "#355844", "#8A5A17"]
 
 [browser]
 gatherUsageStats = false

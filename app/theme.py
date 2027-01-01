@@ -1,4 +1,4 @@
-"""Liquid Glass design system, dual theme tokens, Lucide SVG icons, and shared UI helpers."""
+"""Editorial stationery design system inspired by warm letterpress print aesthetics."""
 
 from __future__ import annotations
 
@@ -12,332 +12,273 @@ import streamlit as st
 FONT_LINKS_HTML = (
     '<link rel="preconnect" href="https://fonts.googleapis.com">\n'
     '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
-    '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&'
-    'family=JetBrains+Mono:wght@400;500&family=Manrope:wght@500;600;700&display=swap" rel="stylesheet">'
+    '<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;'
+    '1,9..144,300..700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&'
+    'family=Pinyon+Script&display=swap" rel="stylesheet">'
 )
 
 
-# Minimal geometric Lucide SVG path definitions (24x24 viewBox, stroke=currentColor).
-_LUCIDE_PATHS: dict[str, str] = {
-    "sparkles": (
-        '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936'
-        'A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937'
-        'l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>'
-        '<path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/>'
-    ),
-    "cpu": (
-        '<rect width="16" height="16" x="4" y="4" rx="2"/>'
-        '<rect width="6" height="6" x="9" y="9" rx="1"/>'
-        '<path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/>'
-        '<path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/>'
-        '<path d="M9 2v2"/><path d="M9 20v2"/>'
-    ),
-    "layers": (
-        '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91'
-        'a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/>'
-        '<path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/>'
-        '<path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>'
-    ),
-    "zap": '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
-    "git_compare": (
-        '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/>'
-        '<path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M11 18H8a2 2 0 0 1-2-2V9"/>'
-    ),
-    "bar_chart_3": '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
-    "message_square": '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
-    "book_open": (
-        '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5'
-        'a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>'
-    ),
-    "sliders": (
-        '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/>'
-        '<line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/>'
-        '<line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/>'
-        '<line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/>'
-        '<line x1="16" x2="16" y1="18" y2="22"/>'
-    ),
-    "shield_check": (
-        '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6'
-        'a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>'
-        '<path d="m9 12 2 2 4-4"/>'
-    ),
-    "history": '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
-    "sun": (
-        '<circle cx="12" cy="12" r="4"/>'
-        '<path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/>'
-        '<path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/>'
-        '<path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>'
-    ),
-    "moon": '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
-    "terminal": '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
-}
-
-
 THEME_TOKENS: dict[str, dict[str, str]] = {
-    "dark": {
-        "scheme": "dark",
-        "bg_base": "#070B14",
-        "bg_elevated": "#0D1322",
-        "orb_blue": "rgba(59, 130, 246, 0.16)",
-        "orb_violet": "rgba(139, 92, 246, 0.14)",
-        "orb_cyan": "rgba(6, 182, 212, 0.11)",
-        "sidebar_bg": "rgba(11, 17, 32, 0.78)",
-        "glass_bg": "rgba(15, 23, 42, 0.60)",
-        "glass_bg_strong": "rgba(17, 25, 44, 0.78)",
-        "glass_surface": "rgba(30, 41, 59, 0.44)",
-        "glass_hover": "rgba(37, 51, 74, 0.68)",
-        "popover_bg": "rgba(15, 23, 42, 0.94)",
-        "input_bg": "rgba(10, 16, 30, 0.65)",
-        "border": "rgba(148, 163, 184, 0.17)",
-        "border_strong": "rgba(96, 165, 250, 0.42)",
-        "specular": "inset 0 1px 0 rgba(255, 255, 255, 0.08)",
-        "shadow": "0 14px 36px rgba(2, 6, 23, 0.46)",
-        "shadow_hover": "0 18px 44px rgba(15, 23, 42, 0.58), 0 0 24px rgba(59, 130, 246, 0.14)",
-        "text": "#F8FAFC",
-        "text_secondary": "#CBD5E1",
-        "text_muted": "#94A3B8",
-        "accent_blue": "#3B82F6",
-        "accent_blue_text": "#60A5FA",
-        "accent_violet": "#8B5CF6",
-        "accent_violet_text": "#A78BFA",
-        "accent_cyan": "#06B6D4",
-        "accent_cyan_text": "#22D3EE",
-        "lstm_color": "#60A5FA",
-        "lstm_bg": "rgba(59, 130, 246, 0.16)",
-        "lstm_border": "rgba(96, 165, 250, 0.34)",
-        "lstm_text": "#93C5FD",
-        "gru_color": "#22D3EE",
-        "gru_bg": "rgba(6, 182, 212, 0.15)",
-        "gru_border": "rgba(34, 211, 238, 0.34)",
-        "gru_text": "#67E8F9",
-        "user_bubble_bg": "rgba(30, 41, 59, 0.70)",
-        "user_bubble_border": "rgba(96, 165, 250, 0.22)",
-        "active_nav_bg": "linear-gradient(135deg, rgba(59, 130, 246, 0.24), rgba(139, 92, 246, 0.22))",
-        "active_nav_text": "#F8FAFC",
-        "warn_bg": "rgba(245, 158, 11, 0.12)",
-        "warn_border": "rgba(251, 191, 36, 0.34)",
-        "warn_text": "#FDE68A",
-        "info_bg": "rgba(59, 130, 246, 0.11)",
-        "info_border": "rgba(96, 165, 250, 0.30)",
-        "err_bg": "rgba(239, 68, 68, 0.12)",
-        "err_border": "rgba(248, 113, 113, 0.34)",
-        "chart_grid": "#1E293B",
-        "chart_axis": "#334155",
-        "chart_label": "#CBD5E1",
-        "chart_title": "#F8FAFC",
-        "hero_grad": "linear-gradient(125deg, #F8FAFC 10%, #93C5FD 55%, #C4B5FD 95%)",
-        "cta_grad": "linear-gradient(135deg, #3B82F6 0%, #6366F1 55%, #8B5CF6 100%)",
-        "cta_grad_hover": "linear-gradient(135deg, #2563EB 0%, #4F46E5 55%, #7C3AED 100%)",
-        "status_green": "#34D399",
-    },
     "light": {
         "scheme": "light",
-        "bg_base": "#F3F7FD",
-        "bg_elevated": "#FFFFFF",
-        "orb_blue": "rgba(59, 130, 246, 0.11)",
-        "orb_violet": "rgba(139, 92, 246, 0.09)",
-        "orb_cyan": "rgba(6, 182, 212, 0.08)",
-        "sidebar_bg": "rgba(241, 245, 251, 0.78)",
-        "glass_bg": "rgba(255, 255, 255, 0.74)",
-        "glass_bg_strong": "rgba(255, 255, 255, 0.88)",
-        "glass_surface": "rgba(241, 245, 249, 0.78)",
-        "glass_hover": "rgba(226, 232, 240, 0.76)",
-        "popover_bg": "rgba(255, 255, 255, 0.96)",
-        "input_bg": "rgba(255, 255, 255, 0.82)",
-        "border": "rgba(15, 23, 42, 0.10)",
-        "border_strong": "rgba(37, 99, 235, 0.36)",
-        "specular": "inset 0 1px 0 rgba(255, 255, 255, 0.92)",
-        "shadow": "0 10px 30px rgba(15, 23, 42, 0.06)",
-        "shadow_hover": "0 16px 38px rgba(15, 23, 42, 0.09), 0 0 22px rgba(59, 130, 246, 0.10)",
-        "text": "#0F172A",
-        "text_secondary": "#334155",
-        "text_muted": "#64748B",
-        "accent_blue": "#2563EB",
-        "accent_blue_text": "#1D4ED8",
-        "accent_violet": "#7C3AED",
-        "accent_violet_text": "#6D28D9",
-        "accent_cyan": "#0891B2",
-        "accent_cyan_text": "#0E7490",
-        "lstm_color": "#2563EB",
-        "lstm_bg": "rgba(37, 99, 235, 0.10)",
-        "lstm_border": "rgba(37, 99, 235, 0.28)",
-        "lstm_text": "#1D4ED8",
-        "gru_color": "#0891B2",
-        "gru_bg": "rgba(8, 145, 178, 0.10)",
-        "gru_border": "rgba(8, 145, 178, 0.28)",
-        "gru_text": "#0E7490",
-        "user_bubble_bg": "rgba(239, 246, 255, 0.85)",
-        "user_bubble_border": "rgba(59, 130, 246, 0.20)",
-        "active_nav_bg": "linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(124, 58, 237, 0.12))",
-        "active_nav_text": "#1E3A8A",
-        "warn_bg": "rgba(254, 243, 199, 0.85)",
-        "warn_border": "rgba(245, 158, 11, 0.35)",
-        "warn_text": "#92400E",
-        "info_bg": "rgba(239, 246, 255, 0.85)",
-        "info_border": "rgba(59, 130, 246, 0.24)",
-        "err_bg": "rgba(254, 226, 226, 0.85)",
-        "err_border": "rgba(239, 68, 68, 0.30)",
-        "chart_grid": "#E2E8F0",
-        "chart_axis": "#CBD5E1",
-        "chart_label": "#334155",
-        "chart_title": "#0F172A",
-        "hero_grad": "linear-gradient(125deg, #0F172A 10%, #1D4ED8 60%, #6D28D9 95%)",
-        "cta_grad": "linear-gradient(135deg, #2563EB 0%, #4F46E5 55%, #7C3AED 100%)",
-        "cta_grad_hover": "linear-gradient(135deg, #1D4ED8 0%, #4338CA 55%, #6D28D9 100%)",
-        "status_green": "#059669",
+        "cream": "#F6EEDF",
+        "paper": "#FCF8EF",
+        "sand": "#E9D8BE",
+        "sand_deep": "#D8C3A0",
+        "sand_edge": "#CDB894",
+        "ink": "#2B1B14",
+        "ink_soft": "#644F42",
+        "ink_muted": "#7C6456",
+        "ox": "#741B1D",
+        "ox_deep": "#581315",
+        "ox_soft_bg": "rgba(116, 27, 29, 0.08)",
+        "ox_border": "rgba(116, 27, 29, 0.30)",
+        "forest": "#22392B",
+        "forest_deep": "#172A1E",
+        "forest_soft_bg": "rgba(34, 57, 43, 0.09)",
+        "forest_border": "rgba(34, 57, 43, 0.30)",
+        "gold": "#B88A3A",
+        "gold_lt": "#E5C678",
+        "gold_line": "rgba(184, 138, 58, 0.45)",
+        "blush": "#DFA283",
+        "foil": (
+            "linear-gradient(100deg, #8A5A17 0%, #D9B25A 22%, #F5E1A4 42%, "
+            "#B78A34 62%, #EACB7C 82%, #9A6B22 100%)"
+        ),
+        "input_bg": "#FFFDF8",
+        "card_shadow": (
+            "inset 0 1px 0 #FFFFFF, 0 2px 0 #D8C3A0, 0 4px 0 #CDB894, "
+            "0 18px 22px -18px rgba(43, 27, 20, 0.42)"
+        ),
+        "card_shadow_hover": (
+            "inset 0 1px 0 #FFFFFF, 0 2px 0 #D8C3A0, 0 5px 0 #CDB894, "
+            "0 24px 28px -18px rgba(43, 27, 20, 0.50)"
+        ),
+        "marquee_bg": "#741B1D",
+        "marquee_border": "#581315",
+        "marquee_text": "#F6EEDF",
+        "footer_bg": "#2B1B14",
+        "footer_text": "#F6EEDF",
+        "footer_muted": "#D8C3A0",
+        "user_bubble_bg": "#E9D8BE",
+        "user_bubble_border": "#CDB894",
+        "warn_bg": "rgba(184, 138, 58, 0.14)",
+        "warn_border": "rgba(184, 138, 58, 0.48)",
+        "warn_text": "#583A0D",
+        "chart_grid": "#E4D4BA",
+        "chart_axis": "#C8B18B",
+        "chart_label": "#4F3B30",
+        "chart_title": "#2B1B14",
+        "status_dot": "#22392B",
+    },
+    "dark": {
+        "scheme": "dark",
+        "cream": "#1A110C",
+        "paper": "#251913",
+        "sand": "#2F2018",
+        "sand_deep": "#4A3427",
+        "sand_edge": "#3B281E",
+        "ink": "#F6EEDF",
+        "ink_soft": "#D9C7B2",
+        "ink_muted": "#B5A08B",
+        "ox": "#C74B48",
+        "ox_deep": "#993230",
+        "ox_soft_bg": "rgba(199, 75, 72, 0.16)",
+        "ox_border": "rgba(199, 75, 72, 0.42)",
+        "forest": "#6EA985",
+        "forest_deep": "#4C8362",
+        "forest_soft_bg": "rgba(110, 169, 133, 0.14)",
+        "forest_border": "rgba(110, 169, 133, 0.40)",
+        "gold": "#E5C678",
+        "gold_lt": "#F3DDA0",
+        "gold_line": "rgba(229, 198, 120, 0.34)",
+        "blush": "#DFA283",
+        "foil": (
+            "linear-gradient(100deg, #B88A3A 0%, #EACB7C 26%, #FFF1C2 48%, "
+            "#C99B44 72%, #E5C678 100%)"
+        ),
+        "input_bg": "#1F140F",
+        "card_shadow": (
+            "inset 0 1px 0 rgba(246, 238, 223, 0.08), 0 2px 0 #3B281E, "
+            "0 4px 0 #120B08, 0 16px 26px -16px rgba(0, 0, 0, 0.65)"
+        ),
+        "card_shadow_hover": (
+            "inset 0 1px 0 rgba(246, 238, 223, 0.12), 0 2px 0 #4A3427, "
+            "0 5px 0 #120B08, 0 22px 32px -16px rgba(0, 0, 0, 0.78)"
+        ),
+        "marquee_bg": "#581315",
+        "marquee_border": "#741B1D",
+        "marquee_text": "#F6EEDF",
+        "footer_bg": "#120B08",
+        "footer_text": "#F6EEDF",
+        "footer_muted": "#D8C3A0",
+        "user_bubble_bg": "#2F2018",
+        "user_bubble_border": "#4A3427",
+        "warn_bg": "rgba(229, 198, 120, 0.12)",
+        "warn_border": "rgba(229, 198, 120, 0.38)",
+        "warn_text": "#F3DDA0",
+        "chart_grid": "#38261D",
+        "chart_axis": "#5C4334",
+        "chart_label": "#D9C7B2",
+        "chart_title": "#F6EEDF",
+        "status_dot": "#6EA985",
     },
 }
 
 
-def get_active_theme() -> str:
-    """Return active UI theme mode ('dark' or 'light'), defaulting to 'dark'."""
-    val = str(st.session_state.get("ui_theme", "dark")).strip().lower()
-    return "light" if val == "light" else "dark"
+# Minimal botanical/archival SVG details inspired directly by the reference card.
+SPRIG_SVG = (
+    '<svg class="ed-sprig" viewBox="0 0 64 160" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
+    '<path d="M32 152 C31 112 31 64 32 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
+    '<path d="M32 132 C19 124 12 114 14 103 C23 107 29 117 32 132Z" fill="currentColor" fill-opacity="0.88"/>'
+    '<path d="M32 112 C45 104 52 94 50 83 C41 87 35 97 32 112Z" fill="currentColor" fill-opacity="0.88"/>'
+    '<path d="M32 92 C19 84 12 74 14 63 C23 67 29 77 32 92Z" fill="currentColor" fill-opacity="0.88"/>'
+    '<path d="M32 72 C45 64 52 54 50 43 C41 47 35 57 32 72Z" fill="currentColor" fill-opacity="0.88"/>'
+    '<path d="M32 52 C21 44 15 35 17 25 C25 29 30 38 32 52Z" fill="currentColor" fill-opacity="0.88"/>'
+    '<path d="M32 14 C36 22 36 30 32 36 C28 30 28 22 32 14Z" fill="currentColor"/>'
+    '</svg>'
+)
 
 
-def get_theme_tokens(theme: str | None = None) -> dict[str, str]:
-    """Return the CSS token dictionary for the active theme."""
-    mode = theme if theme in THEME_TOKENS else get_active_theme()
-    return THEME_TOKENS[mode]
-
-
-def lucide_svg(name: str, size: int = 16, stroke_width: float = 1.8, extra_class: str = "") -> str:
-    """Return a clean inline Lucide SVG icon string."""
-    paths = _LUCIDE_PATHS.get(name, _LUCIDE_PATHS["sparkles"])
-    cls_attr = f' class="{html.escape(extra_class)}"' if extra_class else ""
+def _rotating_seal_svg() -> str:
+    """Circular typographic stamp echoing the rotating badge in the reference hero."""
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
-        f'viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-        f'stroke-width="{stroke_width}" stroke-linecap="round" stroke-linejoin="round"'
-        f'{cls_attr} aria-hidden="true">{paths}</svg>'
-    )
-
-
-def brand_logo_svg() -> str:
-    """Return custom minimal Neural Text Studio glass mark (no external branding)."""
-    return (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" '
-        'fill="none" aria-hidden="true">'
+        '<svg class="ed-seal-svg" viewBox="0 0 140 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
         '<defs>'
-        '<linearGradient id="ntStudioGrad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">'
-        '<stop offset="0%" stop-color="#3B82F6"/>'
-        '<stop offset="52%" stop-color="#8B5CF6"/>'
-        '<stop offset="100%" stop-color="#06B6D4"/>'
-        '</linearGradient>'
+        '<path id="edSealRing" d="M 70,70 m -50,0 a 50,50 0 1,1 100,0 a 50,50 0 1,1 -100,0"/>'
         '</defs>'
-        '<rect x="1" y="1" width="30" height="30" rx="9" fill="url(#ntStudioGrad)" fill-opacity="0.18" '
-        'stroke="url(#ntStudioGrad)" stroke-width="1.4"/>'
-        '<circle cx="10.5" cy="11.5" r="2.1" fill="#60A5FA"/>'
-        '<circle cx="21.5" cy="10.5" r="2.1" fill="#22D3EE"/>'
-        '<circle cx="16" cy="21" r="2.3" fill="#A78BFA"/>'
-        '<path d="M12.2 12.6L14.9 19.1M19.8 11.9L17.1 19.1M12.6 11.2L19.4 10.7" '
-        'stroke="url(#ntStudioGrad)" stroke-width="1.5" stroke-linecap="round"/>'
+        '<g class="ed-seal-spin">'
+        '<text fill="currentColor" font-family="Instrument Sans, sans-serif" font-size="9.5" '
+        'font-weight="600" letter-spacing="3.1">'
+        '<textPath href="#edSealRing">'
+        'LSTM 1.0 * GRU 1.0 * LSTM 2.0 * GRU 2.0 * '
+        '</textPath>'
+        '</text>'
+        '</g>'
+        '<circle cx="70" cy="70" r="24" fill="none" stroke="currentColor" stroke-width="1" stroke-opacity="0.4"/>'
+        '<text x="70" y="75" text-anchor="middle" font-family="Fraunces, Georgia, serif" '
+        'font-size="14" font-style="italic" fill="currentColor">NN</text>'
         '</svg>'
     )
 
 
-def build_liquid_glass_css(theme: str | None = None, reduced_motion: bool = False) -> str:
-    """Build a single valid <style>...</style> block with max 2-space indent & zero escapes."""
-    t = get_theme_tokens(theme)
-    anim_rule = "none" if reduced_motion else "lgAmbientDrift 22s ease-in-out infinite alternate"
-    page_anim = "none" if reduced_motion else "lgFadeSlideUp 0.36s cubic-bezier(0.22, 1, 0.36, 1) both"
-    prose_anim = "none" if reduced_motion else "lgProseReveal 0.42s cubic-bezier(0.22, 1, 0.36, 1) both"
+rotating_seal_svg = _rotating_seal_svg
 
-    # Keep line indentation strictly <= 2 spaces so Markdown never turns CSS into <pre><code>.
+
+def get_active_theme() -> str:
+    """Return active theme ('light' parchment default, or 'dark' espresso)."""
+    val = str(st.session_state.get("ui_theme", "light")).strip().lower()
+    return "dark" if val == "dark" else "light"
+
+
+def get_theme_tokens(theme: str | None = None) -> dict[str, str]:
+    """Return color & surface tokens matching the active theme."""
+    mode = theme if theme in THEME_TOKENS else get_active_theme()
+    return THEME_TOKENS[mode]
+
+
+def _safe_heading_text(text: str) -> str:
+    """Escape angle brackets while preserving literal ampersands in headings."""
+    return text.replace("<", "&lt;").replace(">", "&gt;")
+
+
+def build_editorial_css(theme: str | None = None, reduced_motion: bool = False) -> str:
+    """Generate the single valid <style> block with max 2-space indentation & zero escapes."""
+    t = get_theme_tokens(theme)
+    marquee_anim = "none" if reduced_motion else "edMarqueeSlide 42s linear infinite"
+    seal_anim = "none" if reduced_motion else "edSpin 28s linear infinite"
+    slip_anim = "none" if reduced_motion else "edLineIn 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both"
+    cue_anim = "none" if reduced_motion else "edCueRule 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) infinite"
+    foil_anim = "none" if reduced_motion else "edSheen 7s ease-in-out infinite alternate"
+
     return f"""<style>
 :root {{
   color-scheme: {t["scheme"]};
-  --lg-bg-base: {t["bg_base"]};
-  --lg-bg-elevated: {t["bg_elevated"]};
-  --lg-sidebar-bg: {t["sidebar_bg"]};
-  --lg-glass-bg: {t["glass_bg"]};
-  --lg-glass-bg-strong: {t["glass_bg_strong"]};
-  --lg-glass-surface: {t["glass_surface"]};
-  --lg-glass-hover: {t["glass_hover"]};
-  --lg-popover-bg: {t["popover_bg"]};
-  --lg-input-bg: {t["input_bg"]};
-  --lg-border: {t["border"]};
-  --lg-border-strong: {t["border_strong"]};
-  --lg-specular: {t["specular"]};
-  --lg-shadow: {t["shadow"]};
-  --lg-shadow-hover: {t["shadow_hover"]};
-  --lg-text: {t["text"]};
-  --lg-text-secondary: {t["text_secondary"]};
-  --lg-text-muted: {t["text_muted"]};
-  --lg-blue: {t["accent_blue"]};
-  --lg-blue-text: {t["accent_blue_text"]};
-  --lg-violet: {t["accent_violet"]};
-  --lg-violet-text: {t["accent_violet_text"]};
-  --lg-cyan: {t["accent_cyan"]};
-  --lg-cyan-text: {t["accent_cyan_text"]};
-  --lg-lstm-color: {t["lstm_color"]};
-  --lg-lstm-bg: {t["lstm_bg"]};
-  --lg-lstm-border: {t["lstm_border"]};
-  --lg-lstm-text: {t["lstm_text"]};
-  --lg-gru-color: {t["gru_color"]};
-  --lg-gru-bg: {t["gru_bg"]};
-  --lg-gru-border: {t["gru_border"]};
-  --lg-gru-text: {t["gru_text"]};
+  --ed-cream: {t["cream"]};
+  --ed-paper: {t["paper"]};
+  --ed-sand: {t["sand"]};
+  --ed-sand-deep: {t["sand_deep"]};
+  --ed-sand-edge: {t["sand_edge"]};
+  --ed-ink: {t["ink"]};
+  --ed-ink-soft: {t["ink_soft"]};
+  --ed-ink-muted: {t["ink_muted"]};
+  --ed-ox: {t["ox"]};
+  --ed-ox-deep: {t["ox_deep"]};
+  --ed-forest: {t["forest"]};
+  --ed-gold: {t["gold"]};
+  --ed-gold-lt: {t["gold_lt"]};
+  --ed-gold-line: {t["gold_line"]};
+  --ed-serif: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --ed-sans: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --ed-script: "Pinyon Script", "Brush Script MT", cursive;
+  --ed-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
 }}
-@keyframes lgAmbientDrift {{
-  0% {{ transform: translate3d(-1.5%, -1%, 0) scale(1); }}
-  100% {{ transform: translate3d(1.5%, 1.2%, 0) scale(1.04); }}
+@keyframes edSpin {{
+  100% {{ transform: rotate(360deg); }}
 }}
-@keyframes lgFadeSlideUp {{
-  from {{ opacity: 0; transform: translateY(8px); }}
-  to {{ opacity: 1; transform: translateY(0); }}
+@keyframes edMarqueeSlide {{
+  100% {{ transform: translateX(-50%); }}
 }}
-@keyframes lgProseReveal {{
-  from {{ opacity: 0; transform: translateY(6px); filter: blur(3px); }}
-  to {{ opacity: 1; transform: translateY(0); filter: blur(0); }}
+@keyframes edLineIn {{
+  from {{ opacity: 0; transform: translateY(12px); }}
+  to {{ opacity: 1; transform: none; }}
 }}
-@keyframes lgPulseDot {{
-  0%, 100% {{ opacity: 1; transform: scale(1); }}
-  50% {{ opacity: 0.55; transform: scale(1.22); }}
+@keyframes edCueRule {{
+  0% {{ transform: scaleX(0); opacity: 0.9; }}
+  65%, 100% {{ transform: scaleX(1); opacity: 0.15; }}
+}}
+@keyframes edSheen {{
+  0% {{ background-position: 0% 50%; }}
+  100% {{ background-position: 100% 50%; }}
 }}
 html, body, .stApp {{
-  background-color: {t["bg_base"]} !important;
-  color: {t["text"]} !important;
-  font-family: "Inter", "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-  transition: background-color 0.25s ease, color 0.2s ease;
+  background-color: {t["cream"]} !important;
+  color: {t["ink"]} !important;
+  font-family: "Instrument Sans", "Segoe UI", system-ui, sans-serif !important;
+  scroll-behavior: smooth;
 }}
-.stApp::before {{
+/* Subtle tactile paper grain overlay across the stationery canvas */
+.stApp::after {{
   content: "";
   position: fixed;
-  inset: -10%;
+  inset: 0;
   pointer-events: none;
-  z-index: 0;
-  background-image:
-   radial-gradient(58% 50% at 14% 10%, {t["orb_blue"]}, transparent 68%),
-   radial-gradient(52% 46% at 86% 12%, {t["orb_violet"]}, transparent 68%),
-   radial-gradient(56% 44% at 50% 92%, {t["orb_cyan"]}, transparent 70%);
-  animation: {anim_rule};
+  z-index: 90;
+  opacity: 0.16;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .18 0 0 0 0 .11 0 0 0 0 .08 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}}
+/* Hide conventional dashboard sidebar so top editorial masthead leads the layout */
+section[data-testid="stSidebar"],
+[data-testid="collapsedControl"],
+[data-testid="stSidebarCollapsedControl"] {{
+  display: none !important;
 }}
 [data-testid="stAppViewContainer"],
 [data-testid="stMain"],
 [data-testid="stHeader"] {{
   background: transparent !important;
-  color: {t["text"]} !important;
+  color: {t["ink"]} !important;
 }}
 [data-testid="stHeader"] svg,
-[data-testid="stToolbar"] svg,
-[data-testid="collapsedControl"] svg {{
-  color: {t["text_secondary"]} !important;
+[data-testid="stToolbar"] svg {{
+  color: {t["ink_soft"]} !important;
   fill: currentColor;
 }}
 [data-testid="stMain"] .block-container {{
   position: relative;
   z-index: 1;
-  max-width: 1000px;
-  padding-top: 1.35rem;
-  padding-bottom: 2.75rem;
-  animation: {page_anim};
+  max-width: 1120px;
+  margin: 0.55rem auto 1.5rem auto;
+  padding: 1.5rem 2.25rem 2.4rem 2.25rem;
+  border: 1px solid {t["gold_line"]};
+  background: {t["cream"]};
+  box-shadow: 0 18px 42px -28px rgba(43, 27, 20, 0.35);
 }}
 .narrow-column {{
-  max-width: 820px;
+  max-width: 860px;
   margin: 0 auto;
 }}
-/* Enforce active theme colors across core Streamlit markdown & widget labels */
+/* Enforce ink colors consistently across Markdown and widget labels */
 [data-testid="stMarkdownContainer"],
 [data-testid="stMarkdownContainer"] p,
 [data-testid="stMarkdownContainer"] li,
@@ -345,408 +286,521 @@ html, body, .stApp {{
 [data-testid="stWidgetLabel"] label,
 .stCheckbox label span,
 .stRadio label span {{
-  color: {t["text"]};
+  color: {t["ink"]};
 }}
 [data-testid="stCaptionContainer"] p,
 .stCaption {{
-  color: {t["text_muted"]} !important;
+  color: {t["ink_soft"]} !important;
 }}
 [data-testid="stMarkdownContainer"] code {{
-  background-color: {t["glass_surface"]} !important;
-  color: {t["accent_cyan_text"]} !important;
-  border: 1px solid {t["border"]} !important;
-  border-radius: 6px !important;
-  padding: 0.1rem 0.38rem !important;
+  background-color: {t["sand"]} !important;
+  color: {t["ox"]} !important;
+  border: 1px solid {t["sand_deep"]} !important;
+  border-radius: 4px !important;
+  padding: 0.08rem 0.36rem !important;
   font-family: "JetBrains Mono", ui-monospace, Consolas, monospace !important;
-  font-size: 0.86em !important;
+  font-size: 0.85em !important;
 }}
-/* Frosted Liquid Glass Sidebar */
-section[data-testid="stSidebar"] {{
-  background: {t["sidebar_bg"]} !important;
-  backdrop-filter: blur(22px) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(150%) !important;
-  border-right: 1px solid {t["border"]} !important;
-  box-shadow: {t["specular"]} !important;
-  min-width: 252px;
-  max-width: 276px;
-}}
-section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{
-  padding-top: 1rem;
-  padding-left: 0.85rem;
-  padding-right: 0.85rem;
-}}
-section[data-testid="stSidebar"] hr {{
-  border-color: {t["border"]};
-  margin: 0.78rem 0;
-}}
-.sb-brand-card {{
+/* 3-Column Editorial Top Masthead Bar */
+.ed-masthead-bar {{
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.55rem 0.65rem;
-  border-radius: 14px;
-  background: {t["glass_bg"]};
-  border: 1px solid {t["border"]};
-  box-shadow: {t["specular"]};
-  margin-bottom: 0.85rem;
+  gap: 12px;
+  padding: 0.15rem 0 0.75rem 0;
+  border-bottom: 1px solid {t["gold_line"]};
+  margin-bottom: 0.75rem;
 }}
-.sb-brand-primary {{
-  font-family: "Manrope", "Inter", sans-serif;
-  font-size: 1.02rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: {t["text"]};
-  line-height: 1.15;
-}}
-.sb-brand-sub {{
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: {t["text_muted"]};
-  margin-top: 0.1rem;
-}}
-.sb-section-title {{
-  font-size: 0.68rem;
+.ed-masthead-edge {{
+  font-size: 0.7rem;
   font-weight: 600;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  letter-spacing: 0.09em;
-  color: {t["text_muted"]};
-  margin: 0.45rem 0 0.4rem 0.25rem;
+  color: {t["ink_soft"]};
 }}
-.st-key-new_gen_btn button {{
-  background: {t["cta_grad"]} !important;
-  color: #FFFFFF !important;
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  border-radius: 999px !important;
+.ed-masthead-mid {{
+  font-family: "Fraunces", Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.05rem;
+  color: {t["ox"]};
+  text-align: center;
+}}
+/* Top Numbered Editorial Navigation Bar (01 .. 05) */
+.st-key-ed_top_nav {{
+  border-bottom: 1px solid {t["sand_deep"]};
+  padding-bottom: 0.55rem;
+  margin-bottom: 0.75rem;
+}}
+.st-key-ed_top_nav [class*="st-key-nav_btn_"] button {{
+  background: transparent !important;
+  color: {t["ink_soft"]} !important;
+  border: none !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0 !important;
+  padding: 0.42rem 0.3rem !important;
+  font-family: "Instrument Sans", sans-serif !important;
+  font-size: 0.78rem !important;
   font-weight: 600 !important;
-  padding: 0.52rem 0.95rem !important;
-  justify-content: center !important;
-  box-shadow: 0 6px 20px rgba(59, 130, 246, 0.24) !important;
-  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+  box-shadow: none !important;
+  white-space: nowrap !important;
+  transition: color 0.2s ease, border-color 0.2s ease, transform 0.18s ease !important;
+}}
+.st-key-ed_top_nav [class*="st-key-nav_btn_"] button:hover {{
+  color: {t["ox"]} !important;
+  border-bottom-color: {t["gold"]} !important;
+  transform: translateY(-1px);
+}}
+.st-key-ed_top_nav [class*="st-key-nav_btn_"] button[kind="primary"],
+.st-key-ed_top_nav [class*="st-key-nav_btn_"] button[data-testid="stBaseButton-primary"] {{
+  background: transparent !important;
+  color: {t["ox"]} !important;
+  border: none !important;
+  border-bottom: 2px solid {t["ox"]} !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}}
+/* Compact Editorial Utility Strip (New Studio + Archive & Settings) */
+.st-key-new_gen_btn button {{
+  background: {t["paper"]} !important;
+  color: {t["ink"]} !important;
+  border: 1px solid {t["sand_deep"]} !important;
+  border-radius: 999px !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase !important;
+  padding: 0.35rem 0.85rem !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 2px 0 {t["sand_deep"]} !important;
+  white-space: nowrap !important;
+  transition: border-color 0.2s ease, transform 0.18s ease !important;
 }}
 .st-key-new_gen_btn button:hover {{
-  background: {t["cta_grad_hover"]} !important;
+  border-color: {t["ox"]} !important;
+  color: {t["ox"]} !important;
   transform: translateY(-1px);
-  box-shadow: 0 10px 26px rgba(59, 130, 246, 0.34) !important;
 }}
-section[data-testid="stSidebar"] [class*="st-key-nav_btn_"] button {{
-  background: transparent !important;
-  color: {t["text_secondary"]} !important;
-  border: 1px solid transparent !important;
-  border-radius: 12px !important;
-  justify-content: flex-start !important;
-  font-weight: 500 !important;
-  padding: 0.46rem 0.8rem !important;
-  margin-bottom: 0.14rem !important;
-  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease, color 0.16s ease !important;
-}}
-section[data-testid="stSidebar"] [class*="st-key-nav_btn_"] button:hover {{
-  background: {t["glass_surface"]} !important;
-  border-color: {t["border"]} !important;
-  color: {t["text"]} !important;
-  transform: translateX(2px);
-}}
-section[data-testid="stSidebar"] [class*="st-key-nav_btn_"] button[kind="primary"] {{
-  background: {t["active_nav_bg"]} !important;
-  border-color: {t["border_strong"]} !important;
-  color: {t["active_nav_text"]} !important;
-  font-weight: 600 !important;
-  box-shadow: {t["specular"]}, 0 4px 14px rgba(59, 130, 246, 0.12) !important;
-}}
-section[data-testid="stSidebar"] [class*="st-key-hist_btn_"] button {{
-  background: transparent !important;
-  color: {t["text_secondary"]} !important;
-  border: none !important;
-  border-radius: 9px !important;
-  justify-content: flex-start !important;
-  font-size: 0.81rem !important;
-  padding: 0.32rem 0.5rem !important;
-  text-align: left !important;
-  transition: background 0.15s ease, color 0.15s ease !important;
-}}
-section[data-testid="stSidebar"] [class*="st-key-hist_btn_"] button:hover {{
-  background: {t["glass_surface"]} !important;
-  color: {t["text"]} !important;
-}}
-.st-key-clear_history_btn button {{
-  background: {t["glass_surface"]} !important;
-  color: {t["text_muted"]} !important;
-  border: 1px solid {t["border"]} !important;
-  border-radius: 10px !important;
-  font-size: 0.80rem !important;
-  padding: 0.36rem 0.65rem !important;
-}}
-.st-key-clear_history_btn button:hover {{
-  background: {t["glass_hover"]} !important;
-  color: {t["text"]} !important;
-}}
-.sb-empty-history {{
-  font-size: 0.76rem;
-  color: {t["text_muted"]};
-  background: {t["glass_surface"]};
-  border: 1px dashed {t["border"]};
-  border-radius: 10px;
-  padding: 0.5rem 0.65rem;
-  margin-bottom: 0.35rem;
-}}
-.sb-status-row {{
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-size: 0.78rem;
-  color: {t["text_secondary"]};
-  margin-top: 0.55rem;
-}}
-.sb-status-dot {{
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background-color: {t["status_green"]};
-  box-shadow: 0 0 8px {t["status_green"]};
-  display: inline-block;
-  flex-shrink: 0;
-  animation: lgPulseDot 2.6s ease-in-out infinite;
-}}
-.sb-footer-note {{
-  font-size: 0.74rem;
-  color: {t["text_muted"]};
-  margin-top: 0.35rem;
-  line-height: 1.45;
-}}
-.sb-hist-dot-lstm {{
-  color: {t["lstm_color"]};
-  font-weight: 700;
-  font-size: 0.78rem;
-}}
-.sb-hist-dot-gru {{
-  color: {t["gru_color"]};
-  font-weight: 700;
-  font-size: 0.78rem;
-}}
-/* Welcome & Hero Styling */
-.welcome-wrap {{
-  max-width: 820px;
-  margin: 0 auto;
-  text-align: center;
-  padding: 1.65rem 1rem 1.15rem 1rem;
-}}
-.hero-kicker {{
+.ed-status-badge {{
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.28rem 0.78rem;
-  border-radius: 999px;
-  background: {t["glass_bg"]};
-  border: 1px solid {t["border"]};
-  box-shadow: {t["specular"]};
-  color: {t["accent_cyan_text"]};
-  font-size: 0.75rem;
+  gap: 0.45rem;
+  font-size: 0.73rem;
   font-weight: 600;
-  letter-spacing: 0.03em;
-  margin-bottom: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: {t["ink_soft"]};
+  padding-top: 0.42rem;
+}}
+.ed-status-dot {{
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: {t["status_dot"]};
+  display: inline-block;
+}}
+/* Opening Card Cover Seal Banner (Threshold Motif) */
+.ed-cover-card {{
+  background: {t["ox"]};
+  color: {t["cream"]};
+  border: 1px solid {t["gold"]};
+  padding: 1.4rem 1.5rem;
+  margin: 0.4rem 0 1rem 0;
+  text-align: center;
+  position: relative;
+}}
+.ed-cover-eyebrow {{
+  font-family: "Fraunces", Georgia, serif;
+  font-style: italic;
+  font-weight: 300;
+  font-size: 1.15rem;
+  color: {t["gold_lt"]};
+  margin-bottom: 0.55rem;
+}}
+.ed-cover-seal {{
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  margin: 0.4rem auto;
+  background: radial-gradient(circle at 35% 30%, #9E2628, #581315 72%);
+  border: 1.5px solid {t["gold_lt"]};
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Fraunces", Georgia, serif;
+  font-style: italic;
+  font-size: 1.1rem;
+  color: {t["gold_lt"]};
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+}}
+/* Centered Expressive Hero Composition */
+.welcome-wrap {{
+  max-width: 900px;
+  margin: 0 auto;
+  text-align: center;
+  padding: 1.8rem 1rem 1.1rem 1rem;
+  position: relative;
+}}
+.hero-kicker {{
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: {t["gold"]};
+  margin-bottom: 0.65rem;
+}}
+.welcome-italic-pre {{
+  font-family: "Fraunces", Georgia, serif;
+  font-style: italic;
+  font-weight: 300;
+  font-size: clamp(1.35rem, 2.8vw, 2.1rem);
+  color: {t["ox"]};
+  margin-bottom: 0.2rem;
+  line-height: 1.15;
+}}
+.hero-centerpiece {{
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 3vw, 40px);
+  margin: 0.25rem 0 0.65rem 0;
+}}
+.ed-sprig {{
+  width: clamp(24px, 3.8vw, 46px);
+  height: auto;
+  color: {t["forest"]};
+  flex-shrink: 0;
 }}
 .welcome-title {{
-  font-family: "Manrope", "Inter", sans-serif;
-  font-size: 2.25rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  background: {t["hero_grad"]};
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 600;
+  font-size: clamp(2.1rem, 4.6vw, 3.45rem);
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+  color: {t["ink"]};
+  margin: 0;
+  font-variation-settings: "opsz" 144;
+}}
+.ed-gold-foil {{
+  background: {t["foil"]};
+  background-size: 200% auto;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  margin: 0 0 0.55rem 0;
-  line-height: 1.18;
+  animation: {foil_anim};
 }}
 .welcome-subtitle {{
-  font-size: 0.98rem;
-  color: {t["text_secondary"]};
-  margin: 0 auto;
-  max-width: 600px;
-  line-height: 1.62;
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 300;
+  font-size: clamp(1rem, 1.8vw, 1.18rem);
+  color: {t["ink_soft"]};
+  margin: 0.4rem auto 0 auto;
+  max-width: 44ch;
+  line-height: 1.56;
 }}
-/* Liquid Glass Model Specification Cards Grid */
+.hero-foot-ornament {{
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 860px;
+  margin: 0.65rem auto 0.25rem auto;
+  padding: 0 0.5rem;
+}}
+.ed-scroll-cue {{
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: {t["ink_soft"]};
+}}
+.ed-scroll-line {{
+  width: 40px;
+  height: 1px;
+  background: {t["ink_soft"]};
+  transform-origin: left center;
+  animation: {cue_anim};
+}}
+.ed-seal-wrap {{
+  width: 78px;
+  height: 78px;
+  color: {t["ox"]};
+}}
+.ed-seal-svg {{
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}}
+.ed-seal-spin {{
+  transform-origin: 70px 70px;
+  animation: {seal_anim};
+}}
+/* Full-Width Oxblood Infinite Marquee Strip */
+.ed-marquee {{
+  background: {t["marquee_bg"]};
+  color: {t["marquee_text"]};
+  overflow: hidden;
+  padding: 0.68rem 0;
+  margin: 0.85rem -2.25rem 1.35rem -2.25rem;
+  border-top: 1px solid {t["marquee_border"]};
+  border-bottom: 1px solid {t["marquee_border"]};
+}}
+.ed-marquee-track {{
+  display: flex;
+  width: max-content;
+  animation: {marquee_anim};
+}}
+.ed-marquee:hover .ed-marquee-track {{
+  animation-play-state: paused;
+}}
+.ed-marquee span {{
+  font-family: "Fraunces", Georgia, serif;
+  font-style: italic;
+  font-weight: 300;
+  font-size: clamp(1rem, 2vw, 1.35rem);
+  white-space: nowrap;
+  padding-right: 0.6em;
+  letter-spacing: 0.01em;
+}}
+.ed-marquee b {{
+  font-style: normal;
+  font-weight: 400;
+  color: {t["gold_lt"]};
+  margin: 0 0.55em;
+  font-size: 0.68em;
+  vertical-align: middle;
+}}
+/* Numbered Archival Model Cardstock Deck (I..IV) */
 .model-cards-grid {{
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.72rem;
-  max-width: 820px;
-  margin: 0.45rem auto 1.05rem auto;
+  gap: 1rem;
+  max-width: 980px;
+  margin: 0.6rem auto 1.35rem auto;
 }}
 .model-spec-card {{
-  background: {t["glass_bg"]};
-  backdrop-filter: blur(18px) saturate(145%);
-  -webkit-backdrop-filter: blur(18px) saturate(145%);
-  border: 1px solid {t["border"]};
-  box-shadow: {t["specular"]}, {t["shadow"]};
-  border-radius: 16px;
-  padding: 0.82rem 0.85rem;
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  background: {t["paper"]};
+  border: 1px solid {t["sand_deep"]};
+  border-radius: 6px 6px 12px 12px;
+  box-shadow: {t["card_shadow"]};
+  overflow: hidden;
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s ease, border-color 0.2s ease;
 }}
 .model-spec-card:hover {{
-  transform: translateY(-2px);
-  box-shadow: {t["specular"]}, {t["shadow_hover"]};
+  transform: translateY(-5px);
+  box-shadow: {t["card_shadow_hover"]};
 }}
 .model-spec-card.is-active-lstm {{
-  border-color: {t["lstm_border"]};
-  box-shadow: {t["specular"]}, 0 0 22px {t["lstm_bg"]};
+  border: 1.5px solid {t["ox"]};
 }}
 .model-spec-card.is-active-gru {{
-  border-color: {t["gru_border"]};
-  box-shadow: {t["specular"]}, 0 0 22px {t["gru_bg"]};
+  border: 1.5px solid {t["forest"]};
 }}
-.model-card-top {{
+.model-leaf-head {{
   display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 0.4rem;
-  margin-bottom: 0.38rem;
+  align-items: center;
+  padding: 0.48rem 0.78rem;
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #FCF8EF;
+}}
+.model-leaf-head-lstm {{
+  background: {t["ox"]};
+}}
+.model-leaf-head-gru {{
+  background: {t["forest"]};
+}}
+.model-leaf-body {{
+  padding: 0.82rem 0.85rem 0.9rem 0.85rem;
+}}
+.model-leaf-num-row {{
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 0.25rem;
+}}
+.model-leaf-num {{
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1.65rem;
+  font-weight: 400;
+  line-height: 1;
+  color: {t["ink"]};
+  font-variant-numeric: lining-nums tabular-nums;
+}}
+.model-leaf-status {{
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: {t["gold"]};
 }}
 .model-card-name {{
-  font-family: "Manrope", "Inter", sans-serif;
-  font-size: 0.94rem;
-  font-weight: 700;
-  color: {t["text"]};
-}}
-.model-card-ver {{
-  font-size: 0.68rem;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1.04rem;
   font-weight: 600;
-  padding: 0.12rem 0.45rem;
-  border-radius: 999px;
-  background: {t["glass_surface"]};
-  border: 1px solid {t["border"]};
-  color: {t["text_muted"]};
+  color: {t["ink"]};
+  margin-bottom: 0.18rem;
 }}
 .model-card-arch {{
-  font-size: 0.77rem;
-  color: {t["text_secondary"]};
-  margin-bottom: 0.45rem;
-  line-height: 1.35;
+  font-family: "Fraunces", Georgia, serif;
+  font-style: italic;
+  font-size: 0.82rem;
+  color: {t["ink_soft"]};
+  padding-bottom: 0.5rem;
+  border-bottom: 1px dashed {t["sand_deep"]};
+  margin-bottom: 0.5rem;
 }}
 .model-card-meta {{
   font-family: "JetBrains Mono", ui-monospace, Consolas, monospace;
   font-variant-numeric: tabular-nums;
-  font-size: 0.71rem;
-  color: {t["text_muted"]};
-  line-height: 1.45;
+  font-size: 0.72rem;
+  color: {t["ink_muted"]};
+  line-height: 1.48;
 }}
-/* Starter Prompt Glass Chips */
+/* Starter Prompt Manuscript Slips */
 .st-key-starter_chips,
 .st-key-chat_starter_chips {{
-  max-width: 820px;
+  max-width: 880px;
   margin: 0 auto 1.2rem auto;
 }}
 .st-key-starter_chips button,
 .st-key-chat_starter_chips button {{
-  background: {t["glass_bg"]} !important;
-  backdrop-filter: blur(16px) saturate(140%) !important;
-  color: {t["text"]} !important;
-  border: 1px solid {t["border"]} !important;
-  border-radius: 16px !important;
+  background: {t["paper"]} !important;
+  color: {t["ink"]} !important;
+  border: 1px solid {t["sand_deep"]} !important;
+  border-radius: 10px !important;
   padding: 0.78rem 0.95rem !important;
-  font-size: 0.85rem !important;
-  font-weight: 500 !important;
-  min-height: 3.85rem !important;
+  font-family: "Fraunces", Georgia, serif !important;
+  font-style: italic !important;
+  font-size: 0.92rem !important;
+  min-height: 3.7rem !important;
   text-align: left !important;
-  box-shadow: {t["specular"]}, {t["shadow"]} !important;
-  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
+  box-shadow: {t["card_shadow"]} !important;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease !important;
 }}
 .st-key-starter_chips button:hover,
 .st-key-chat_starter_chips button:hover {{
-  background: {t["glass_bg_strong"]} !important;
-  border-color: {t["border_strong"]} !important;
+  border-color: {t["ox"]} !important;
+  color: {t["ox"]} !important;
   transform: translateY(-2px);
-  box-shadow: {t["specular"]}, {t["shadow_hover"]} !important;
+  box-shadow: {t["card_shadow_hover"]} !important;
 }}
-/* Conversation Column & Glass Output Cards */
+/* Conversation Column & Printed Dispatch Slip Outputs */
 .st-key-conversation_thread,
 .st-key-chat_thread_container {{
-  max-width: 820px;
+  max-width: 880px;
   margin: 0 auto;
 }}
 .user-prompt-row {{
   display: flex;
   justify-content: flex-end;
   margin: 0.75rem 0 0.95rem 0;
-  animation: {prose_anim};
+  animation: {slip_anim};
 }}
 .user-prompt-bubble {{
   background: {t["user_bubble_bg"]};
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  color: {t["text"]};
+  color: {t["ink"]};
   border: 1px solid {t["user_bubble_border"]};
-  box-shadow: {t["specular"]}, {t["shadow"]};
-  border-radius: 18px 18px 6px 18px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 8px 18px -14px rgba(43, 27, 20, 0.35);
+  border-radius: 12px 12px 2px 12px;
   padding: 0.85rem 1.15rem;
   max-width: 84%;
+  font-family: "Instrument Sans", sans-serif;
   font-size: 0.96rem;
   line-height: 1.56;
   white-space: pre-wrap;
   word-break: break-word;
 }}
 .user-prompt-meta {{
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 0.73rem;
-  color: {t["text_muted"]};
-  margin-top: 0.4rem;
+  font-family: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  font-size: 0.71rem;
+  color: {t["ink_soft"]};
+  margin-top: 0.42rem;
+  letter-spacing: 0.03em;
   font-variant-numeric: tabular-nums;
 }}
-.output-glass-panel {{
-  background: {t["glass_bg"]};
-  backdrop-filter: blur(18px) saturate(145%);
-  -webkit-backdrop-filter: blur(18px) saturate(145%);
-  border: 1px solid {t["border"]};
-  box-shadow: {t["specular"]}, {t["shadow"]};
-  border-radius: 18px;
-  padding: 1rem 1.15rem;
+.output-slip-card {{
+  background: {t["paper"]};
+  border: 1px solid {t["sand_deep"]};
+  border-radius: 8px;
+  box-shadow: {t["card_shadow"]};
+  padding: 1rem 1.25rem;
   margin-bottom: 0.55rem;
-  animation: {prose_anim};
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  animation: {slip_anim};
+  position: relative;
 }}
-.output-glass-panel:hover {{
-  border-color: {t["border_strong"]};
+.output-slip-card-lstm {{
+  border-left: 4px solid {t["ox"]};
+}}
+.output-slip-card-gru {{
+  border-left: 4px solid {t["forest"]};
+}}
+.slip-header-row {{
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 0.5rem;
+  margin-bottom: 0.65rem;
+  border-bottom: 1px dashed {t["sand_deep"]};
+}}
+.slip-edition {{
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: {t["gold"]};
 }}
 .model-badge {{
   display: inline-flex;
   align-items: center;
-  gap: 0.38rem;
-  font-size: 0.75rem;
+  gap: 0.35rem;
+  font-size: 0.72rem;
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   border-radius: 999px;
-  padding: 0.22rem 0.68rem;
-  margin-bottom: 0.55rem;
-  letter-spacing: 0.01em;
+  padding: 0.2rem 0.68rem;
 }}
 .model-badge-lstm {{
-  background: {t["lstm_bg"]};
-  color: {t["lstm_text"]};
-  border: 1px solid {t["lstm_border"]};
+  background: {t["ox_soft_bg"]};
+  color: {t["ox"]};
+  border: 1px solid {t["ox_border"]};
 }}
 .model-badge-gru {{
-  background: {t["gru_bg"]};
-  color: {t["gru_text"]};
-  border: 1px solid {t["gru_border"]};
+  background: {t["forest_soft_bg"]};
+  color: {t["forest"]};
+  border: 1px solid {t["forest_border"]};
 }}
 .generated-prose {{
-  color: {t["text"]};
-  font-size: 0.99rem;
-  line-height: 1.7;
+  color: {t["ink"]};
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1.04rem;
+  line-height: 1.74;
   white-space: pre-wrap;
   word-break: break-word;
-  margin: 0.15rem 0 0.2rem 0;
-  animation: {prose_anim};
+  margin: 0.15rem 0 0.45rem 0;
+  animation: {slip_anim};
 }}
 .generated-prose-seed {{
-  color: {t["accent_blue_text"]};
+  color: {t["ox"]};
   font-weight: 600;
 }}
 .inline-meta {{
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 0.76rem;
-  color: {t["text_muted"]};
+  font-family: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  font-size: 0.74rem;
+  color: {t["ink_muted"]};
   font-variant-numeric: tabular-nums;
-  margin: 0.25rem 0 0.45rem 0;
+  padding-top: 0.45rem;
+  border-top: 1px dashed {t["sand_deep"]};
+  margin-top: 0.35rem;
 }}
-/* Single-line Horizontal Copy & Download Pills */
+/* Single-line Horizontal Copy & Download Editorial Stamps */
 [class*="st-key-output_actions_"],
 [class*="st-key-chat_actions_"],
 .st-key-stage4_dl_actions {{
@@ -769,16 +823,16 @@ section[data-testid="stSidebar"] [class*="st-key-hist_btn_"] button:hover {{
 [class*="st-key-chat_actions_"] [data-testid="stPopover"] button {{
   width: auto !important;
   min-width: max-content !important;
-  height: 2.3rem !important;
-  min-height: 2.3rem !important;
-  padding: 0.4rem 0.95rem !important;
+  height: 2.25rem !important;
+  min-height: 2.25rem !important;
+  padding: 0.38rem 0.92rem !important;
   border-radius: 999px !important;
-  border: 1px solid {t["border"]} !important;
-  background: {t["glass_bg"]} !important;
-  backdrop-filter: blur(12px) !important;
-  color: {t["text"]} !important;
-  font-size: 0.85rem !important;
-  font-weight: 500 !important;
+  border: 1px solid {t["sand_deep"]} !important;
+  background: {t["paper"]} !important;
+  color: {t["ink"]} !important;
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.04em !important;
   line-height: 1.2 !important;
   white-space: nowrap !important;
   word-break: normal !important;
@@ -787,15 +841,14 @@ section[data-testid="stSidebar"] [class*="st-key-hist_btn_"] button:hover {{
   justify-content: center !important;
   gap: 0.35rem !important;
   margin: 0 !important;
-  box-shadow: {t["specular"]} !important;
-  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 2px 0 {t["sand_deep"]} !important;
+  transition: border-color 0.16s ease, color 0.16s ease, transform 0.16s ease !important;
 }}
 [class*="st-key-output_actions_"] [data-testid="stPopover"] button:hover,
 [class*="st-key-output_actions_"] [data-testid="stDownloadButton"] button:hover,
 [class*="st-key-chat_actions_"] [data-testid="stPopover"] button:hover {{
-  background: {t["glass_hover"]} !important;
-  border-color: {t["border_strong"]} !important;
-  color: {t["text"]} !important;
+  border-color: {t["ox"]} !important;
+  color: {t["ox"]} !important;
   transform: translateY(-1px);
 }}
 [class*="st-key-output_actions_"] [data-testid="stPopover"] button *,
@@ -805,27 +858,25 @@ section[data-testid="stSidebar"] [class*="st-key-hist_btn_"] button:hover {{
   word-break: normal !important;
 }}
 .compare-col-divider {{
-  border-left: 1px solid {t["border"]};
+  border-left: 1px dashed {t["sand_deep"]};
   padding-left: 1.15rem;
 }}
-/* Liquid Glass Prompt Composer & Chat Composer */
+/* Writing Desk Composer (Prompt & Chat) */
 .st-key-prompt_composer,
 .st-key-chat_composer {{
-  max-width: 820px;
+  max-width: 880px;
   margin: 0.9rem auto 1.25rem auto;
-  background: {t["glass_bg_strong"]} !important;
-  backdrop-filter: blur(24px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
-  border: 1px solid {t["border"]} !important;
-  border-radius: 24px !important;
-  padding: 0.95rem 1.15rem 0.85rem 1.15rem !important;
-  box-shadow: {t["specular"]}, {t["shadow"]} !important;
+  background: {t["paper"]} !important;
+  border: 1px solid {t["sand_deep"]} !important;
+  border-radius: 14px !important;
+  padding: 1rem 1.25rem 0.9rem 1.25rem !important;
+  box-shadow: {t["card_shadow"]} !important;
   transition: border-color 0.22s ease, box-shadow 0.22s ease !important;
 }}
 .st-key-prompt_composer:focus-within,
 .st-key-chat_composer:focus-within {{
-  border-color: {t["border_strong"]} !important;
-  box-shadow: {t["specular"]}, {t["shadow_hover"]}, 0 0 0 3px rgba(59, 130, 246, 0.14) !important;
+  border-color: {t["ox"]} !important;
+  box-shadow: {t["card_shadow_hover"]}, 0 0 0 2px {t["gold_line"]} !important;
 }}
 .st-key-prompt_composer textarea,
 .st-key-chat_composer textarea,
@@ -833,9 +884,9 @@ textarea,
 input[type="text"],
 input[type="number"] {{
   background: {t["input_bg"]} !important;
-  color: {t["text"]} !important;
-  border-color: {t["border"]} !important;
-  border-radius: 12px !important;
+  color: {t["ink"]} !important;
+  border-color: {t["sand_deep"]} !important;
+  border-radius: 10px !important;
 }}
 [data-testid="stTextAreaRootElement"],
 [data-testid="stTextInputRootElement"],
@@ -844,9 +895,9 @@ input[type="number"] {{
 [data-baseweb="base-input"] {{
   background: {t["input_bg"]} !important;
   background-color: {t["input_bg"]} !important;
-  color: {t["text"]} !important;
-  border-color: {t["border"]} !important;
-  border-radius: 12px !important;
+  color: {t["ink"]} !important;
+  border-color: {t["sand_deep"]} !important;
+  border-radius: 10px !important;
 }}
 .st-key-prompt_composer [data-testid="stTextAreaRootElement"],
 .st-key-prompt_composer [data-baseweb="textarea"],
@@ -860,93 +911,102 @@ input[type="number"] {{
   background-color: transparent !important;
   border: none !important;
   box-shadow: none !important;
-  color: {t["text"]} !important;
-  font-size: 0.98rem !important;
-  line-height: 1.56 !important;
-}}
-.st-key-prompt_composer textarea,
-.st-key-chat_composer textarea {{
-  padding-left: 0.2rem !important;
+  color: {t["ink"]} !important;
+  font-family: "Fraunces", Georgia, serif !important;
+  font-size: 1.02rem !important;
+  line-height: 1.6 !important;
 }}
 .st-key-prompt_composer textarea::placeholder,
 .st-key-chat_composer textarea::placeholder,
 textarea::placeholder,
 input::placeholder {{
-  color: {t["text_muted"]} !important;
+  color: {t["ink_muted"]} !important;
+  font-style: italic;
 }}
 .st-key-prompt_composer textarea:focus,
 .st-key-chat_composer textarea:focus {{
   outline: none !important;
   box-shadow: none !important;
 }}
-/* Primary & Secondary Glass Buttons (Main Workspace & Composer) */
+/* Primary Oxblood Seal Action & Archival Paper Secondary Buttons */
 [data-testid="stMain"] button[kind="primary"],
 [data-testid="stMain"] button[data-testid="stBaseButton-primary"] {{
-  background: {t["cta_grad"]} !important;
-  color: #FFFFFF !important;
+  background: {t["ox"]} !important;
+  color: #FCF8EF !important;
   border-radius: 999px !important;
-  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  border: 1px solid {t["ox_deep"]} !important;
   font-weight: 600 !important;
+  letter-spacing: 0.04em !important;
   white-space: nowrap !important;
-  box-shadow: 0 6px 18px rgba(59, 130, 246, 0.26) !important;
-  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 3px 0 {t["ox_deep"]} !important;
+  transition: transform 0.16s ease, background 0.16s ease !important;
 }}
 [data-testid="stMain"] button[kind="primary"]:hover:not(:disabled),
 [data-testid="stMain"] button[data-testid="stBaseButton-primary"]:hover:not(:disabled) {{
-  background: {t["cta_grad_hover"]} !important;
+  background: {t["ox_deep"]} !important;
   transform: translateY(-1px);
-  box-shadow: 0 10px 24px rgba(59, 130, 246, 0.36) !important;
 }}
 [data-testid="stMain"] button[kind="primary"]:disabled,
 [data-testid="stMain"] button[data-testid="stBaseButton-primary"]:disabled {{
-  background: {t["glass_surface"]} !important;
-  color: {t["text_muted"]} !important;
-  border-color: {t["border"]} !important;
+  background: {t["sand"]} !important;
+  color: {t["ink_muted"]} !important;
+  border-color: {t["sand_deep"]} !important;
   box-shadow: none !important;
 }}
 [data-testid="stMain"] button[kind="secondary"],
 [data-testid="stMain"] button[data-testid="stBaseButton-secondary"],
 [data-testid="stMain"] [data-testid="stPopover"] button,
 [data-testid="stMain"] [data-testid="stDownloadButton"] button {{
-  background: {t["glass_bg"]} !important;
-  color: {t["text"]} !important;
-  border: 1px solid {t["border"]} !important;
+  background: {t["paper"]} !important;
+  color: {t["ink"]} !important;
+  border: 1px solid {t["sand_deep"]} !important;
   border-radius: 999px !important;
+  font-weight: 500 !important;
   white-space: nowrap !important;
-  box-shadow: {t["specular"]} !important;
-  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 2px 0 {t["sand_deep"]} !important;
+  transition: border-color 0.16s ease, color 0.16s ease, transform 0.16s ease !important;
 }}
 [data-testid="stMain"] button[kind="secondary"]:hover:not(:disabled),
 [data-testid="stMain"] button[data-testid="stBaseButton-secondary"]:hover:not(:disabled),
 [data-testid="stMain"] [data-testid="stPopover"] button:hover:not(:disabled),
 [data-testid="stMain"] [data-testid="stDownloadButton"] button:hover:not(:disabled) {{
-  background: {t["glass_hover"]} !important;
-  border-color: {t["border_strong"]} !important;
-  color: {t["text"]} !important;
+  border-color: {t["ox"]} !important;
+  color: {t["ox"]} !important;
   transform: translateY(-1px);
 }}
 [data-testid="stMain"] button[kind="secondary"]:disabled,
 [data-testid="stMain"] button[data-testid="stBaseButton-secondary"]:disabled {{
-  background: {t["glass_surface"]} !important;
-  color: {t["text_muted"]} !important;
-  border-color: {t["border"]} !important;
+  background: {t["sand"]} !important;
+  color: {t["ink_muted"]} !important;
+  border-color: {t["sand_deep"]} !important;
+  box-shadow: none !important;
   opacity: 0.65;
 }}
+/* Keep Top Nav Flat (Override generic stBaseButton on nav_btn) */
+.st-key-ed_top_nav [class*="st-key-nav_btn_"] button {{
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0 !important;
+}}
+.st-key-ed_top_nav [class*="st-key-nav_btn_"] button[kind="primary"],
+.st-key-ed_top_nav [class*="st-key-nav_btn_"] button[data-testid="stBaseButton-primary"] {{
+  color: {t["ox"]} !important;
+  border-bottom: 2px solid {t["ox"]} !important;
+}}
 [data-testid="stNumberInput"] button {{
-  background: {t["glass_surface"]} !important;
-  color: {t["text"]} !important;
-  border-color: {t["border"]} !important;
+  background: {t["sand"]} !important;
+  color: {t["ink"]} !important;
+  border-color: {t["sand_deep"]} !important;
 }}
-[data-testid="stNumberInput"] button:hover {{
-  background: {t["glass_hover"]} !important;
-}}
-/* Segmented Liquid Glass Radios */
+/* Segmented Editorial Radio Controls */
 .st-key-model_mode [role="radiogroup"],
 .st-key-eval_scope_selector [role="radiogroup"],
 .st-key-chat_model_select [role="radiogroup"],
 .st-key-ui_theme_toggle [role="radiogroup"] {{
-  background: {t["glass_surface"]};
-  border: 1px solid {t["border"]};
+  background: {t["sand"]};
+  border: 1px solid {t["sand_deep"]};
   border-radius: 999px;
   padding: 3px 6px;
   gap: 4px;
@@ -956,87 +1016,85 @@ input::placeholder {{
 .st-key-chat_model_select [role="radiogroup"] label,
 .st-key-ui_theme_toggle [role="radiogroup"] label {{
   border-radius: 999px;
-  padding: 0.22rem 0.65rem;
+  padding: 0.22rem 0.68rem;
   margin: 0 !important;
-  accent-color: {t["accent_blue"]};
+  accent-color: {t["ox"]};
   transition: background 0.16s ease, color 0.16s ease;
 }}
 .st-key-model_mode [role="radiogroup"] label:has(input:checked),
 .st-key-eval_scope_selector [role="radiogroup"] label:has(input:checked),
 .st-key-chat_model_select [role="radiogroup"] label:has(input:checked),
 .st-key-ui_theme_toggle [role="radiogroup"] label:has(input:checked) {{
-  background: {t["active_nav_bg"]};
-  border: 1px solid {t["border_strong"]};
-  box-shadow: {t["specular"]};
+  background: {t["paper"]};
+  border: 1px solid {t["ox_border"]};
+  box-shadow: 0 1px 3px rgba(43, 27, 20, 0.12);
   font-weight: 600;
-  color: {t["text"]} !important;
+  color: {t["ox"]} !important;
 }}
-/* Streamlit Bordered Containers, Expanders, Inputs, Alerts & Tables */
+/* Containers, Expanders, Select, Tags, Popovers & Tables */
 [data-testid="stVerticalBlockBorderWrapper"] > div:has(> [data-testid="stVerticalBlock"]) {{
-  border-color: {t["border"]} !important;
+  border-color: {t["sand_deep"]} !important;
+  background: {t["paper"]} !important;
 }}
 [data-testid="stExpander"] {{
-  background: {t["glass_bg"]} !important;
-  backdrop-filter: blur(16px) saturate(140%) !important;
-  border: 1px solid {t["border"]} !important;
-  border-radius: 16px !important;
-  box-shadow: {t["specular"]} !important;
+  background: {t["paper"]} !important;
+  border: 1px solid {t["sand_deep"]} !important;
+  border-radius: 10px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
 }}
 [data-testid="stExpander"] summary,
 [data-testid="stExpander"] summary p {{
-  color: {t["text"]} !important;
-  font-weight: 500 !important;
+  color: {t["ink"]} !important;
+  font-weight: 600 !important;
+  font-size: 0.88rem !important;
 }}
 [data-baseweb="select"] > div,
 [data-testid="stNumberInputContainer"] {{
   background: {t["input_bg"]} !important;
-  border-color: {t["border"]} !important;
-  color: {t["text"]} !important;
-  border-radius: 12px !important;
+  border-color: {t["sand_deep"]} !important;
+  color: {t["ink"]} !important;
+  border-radius: 10px !important;
 }}
 [data-baseweb="select"] span,
 [data-baseweb="select"] svg {{
-  color: {t["text"]} !important;
+  color: {t["ink"]} !important;
 }}
 [data-baseweb="tag"] {{
-  background-color: {t["lstm_bg"]} !important;
-  border: 1px solid {t["lstm_border"]} !important;
+  background-color: {t["ox_soft_bg"]} !important;
+  border: 1px solid {t["ox_border"]} !important;
   border-radius: 999px !important;
 }}
 [data-baseweb="tag"] span,
 [data-baseweb="tag"] svg {{
-  color: {t["lstm_text"]} !important;
+  color: {t["ox"]} !important;
 }}
 [data-baseweb="popover"] > div {{
-  background: {t["popover_bg"]} !important;
-  backdrop-filter: blur(22px) saturate(150%) !important;
-  border: 1px solid {t["border"]} !important;
-  color: {t["text"]} !important;
-  border-radius: 16px !important;
+  background: {t["paper"]} !important;
+  border: 1px solid {t["sand_deep"]} !important;
+  color: {t["ink"]} !important;
+  border-radius: 12px !important;
 }}
 [data-testid="stDataFrame"] {{
-  border-radius: 14px !important;
-  border: 1px solid {t["border"]} !important;
+  border-radius: 10px !important;
+  border: 1px solid {t["sand_deep"]} !important;
   overflow: hidden !important;
-  background: {t["glass_bg"]} !important;
+  background: {t["paper"]} !important;
 }}
 [data-baseweb="tab-list"] {{
-  gap: 0.4rem;
-  border-bottom: 1px solid {t["border"]} !important;
+  gap: 0.5rem;
+  border-bottom: 1px solid {t["sand_deep"]} !important;
 }}
 [data-baseweb="tab"] {{
-  color: {t["text_muted"]} !important;
-  font-weight: 500 !important;
-  border-radius: 10px 10px 0 0 !important;
-  padding: 0.5rem 0.9rem !important;
+  color: {t["ink_soft"]} !important;
+  font-weight: 600 !important;
+  font-size: 0.84rem !important;
+  letter-spacing: 0.04em !important;
 }}
 [data-baseweb="tab"][aria-selected="true"] {{
-  color: {t["accent_blue_text"]} !important;
-  font-weight: 600 !important;
+  color: {t["ox"]} !important;
 }}
 [data-testid="stAlert"] {{
-  border-radius: 14px !important;
-  backdrop-filter: blur(14px) !important;
+  border-radius: 10px !important;
 }}
 [data-testid="stVegaLiteChart"],
 [data-testid="stVegaLiteChart"] > div,
@@ -1046,158 +1104,193 @@ input::placeholder {{
 [data-testid="stVegaLiteChart"] {{
   padding-top: 0.45rem !important;
 }}
-/* Page Headings, KPI Glass Cards & Architectural Elements */
-.glass-hero-banner {{
-  background: {t["glass_bg"]};
-  backdrop-filter: blur(20px) saturate(150%);
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
-  border: 1px solid {t["border"]};
-  box-shadow: {t["specular"]}, {t["shadow"]};
-  border-radius: 20px;
-  padding: 1.15rem 1.3rem;
-  margin-bottom: 1.1rem;
+/* Editorial Headings, Numbered Section Indicators & Archival KPIs */
+.ed-section-header-band {{
+  text-align: center;
+  max-width: 820px;
+  margin: 0.4rem auto 1.35rem auto;
+  padding: 1.1rem 1rem 0.65rem 1rem;
+  border-bottom: 1px solid {t["gold_line"]};
+}}
+.ed-section-eyebrow {{
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: {t["gold"]};
+  margin-bottom: 0.45rem;
 }}
 .page-heading {{
-  font-family: "Manrope", "Inter", sans-serif;
-  font-size: 1.72rem;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  background: {t["hero_grad"]};
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  margin: 0 0 0.3rem 0;
-  line-height: 1.2;
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 500;
+  font-size: clamp(1.85rem, 3.4vw, 2.55rem);
+  letter-spacing: -0.02em;
+  color: {t["ink"]};
+  margin: 0 0 0.35rem 0;
+  line-height: 1.1;
+  font-variation-settings: "opsz" 144;
+}}
+.page-heading em {{
+  font-style: italic;
+  font-weight: 300;
+  color: {t["ox"]};
 }}
 .page-subtitle {{
-  font-size: 0.94rem;
-  color: {t["text_secondary"]};
-  margin: 0;
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 300;
+  font-size: 1rem;
+  color: {t["ink_soft"]};
+  max-width: 56ch;
+  margin: 0 auto;
   line-height: 1.55;
 }}
 .section-heading {{
-  font-family: "Manrope", "Inter", sans-serif;
-  font-size: 1.14rem;
-  font-weight: 600;
-  color: {t["text"]};
-  margin: 1.45rem 0 0.65rem 0;
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 500;
+  font-size: 1.28rem;
+  color: {t["ink"]};
+  margin: 1.45rem 0 0.7rem 0;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid {t["sand_deep"]};
   display: flex;
-  align-items: center;
-  gap: 0.45rem;
+  align-items: baseline;
+  gap: 0.6rem;
 }}
-.section-icon {{
-  color: {t["accent_blue_text"]};
-  display: inline-flex;
-  align-items: center;
+.section-index {{
+  font-family: "Fraunces", Georgia, serif;
+  font-style: italic;
+  font-size: 0.95rem;
+  color: {t["ox"]};
 }}
 .mono-tabular {{
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-family: "JetBrains Mono", ui-monospace, Consolas, monospace;
   font-variant-numeric: tabular-nums;
 }}
 .kpi-card {{
-  background: {t["glass_bg"]};
-  backdrop-filter: blur(18px) saturate(145%);
-  -webkit-backdrop-filter: blur(18px) saturate(145%);
-  border: 1px solid {t["border"]};
-  box-shadow: {t["specular"]}, {t["shadow"]};
-  border-radius: 16px;
-  padding: 0.9rem 1rem;
+  background: {t["paper"]};
+  border: 1px solid {t["sand_deep"]};
+  border-radius: 10px;
+  box-shadow: {t["card_shadow"]};
+  padding: 0.88rem 0.95rem;
   height: 100%;
-  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  transition: transform 0.2s ease, border-color 0.2s ease;
 }}
 .kpi-card:hover {{
   transform: translateY(-2px);
-  border-color: {t["border_strong"]};
-  box-shadow: {t["specular"]}, {t["shadow_hover"]};
+  border-color: {t["gold"]};
 }}
 .kpi-label {{
-  font-size: 0.76rem;
+  font-size: 0.68rem;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: {t["text_muted"]};
-  margin-bottom: 0.4rem;
+  letter-spacing: 0.14em;
+  color: {t["gold"]};
+  padding-bottom: 0.35rem;
+  border-bottom: 1px dashed {t["sand_deep"]};
+  margin-bottom: 0.45rem;
 }}
 .kpi-values {{
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-family: "JetBrains Mono", ui-monospace, Consolas, monospace;
   font-variant-numeric: tabular-nums;
   font-size: 0.76rem;
-  line-height: 1.64;
-  color: {t["text"]};
+  line-height: 1.65;
+  color: {t["ink"]};
   white-space: nowrap;
 }}
-.validation-warn-box {{
-  background: {t["warn_bg"]};
-  border: 1px solid {t["warn_border"]};
-  color: {t["warn_text"]};
-  border-radius: 12px;
-  padding: 0.65rem 0.9rem;
-  font-size: 0.86rem;
-  line-height: 1.45;
-  margin: 0.35rem 0;
+.scope-callout {{
+  background: {t["paper"]};
+  border: 1px solid {t["sand_deep"]};
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 8px 18px -16px rgba(43, 27, 20, 0.35);
+  padding: 0.95rem 1.1rem;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: {t["ink"]};
+  margin: 0.45rem 0 0.9rem 0;
 }}
 .pipeline-step {{
-  background: {t["glass_bg"]};
-  backdrop-filter: blur(14px);
-  border: 1px solid {t["border"]};
-  box-shadow: {t["specular"]};
-  border-radius: 14px;
-  padding: 0.72rem 0.75rem;
+  background: {t["paper"]};
+  border: 1px solid {t["sand_deep"]};
+  border-radius: 8px;
+  box-shadow: {t["card_shadow"]};
+  padding: 0.72rem 0.65rem;
   text-align: center;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 600;
-  color: {t["text"]};
-  transition: transform 0.16s ease, border-color 0.16s ease;
-}}
-.pipeline-step:hover {{
-  transform: translateY(-2px);
-  border-color: {t["border_strong"]};
+  color: {t["ink"]};
 }}
 .tech-pill {{
-  display: inline-flex;
-  align-items: center;
-  background: {t["glass_bg"]};
-  border: 1px solid {t["border"]};
-  box-shadow: {t["specular"]};
-  color: {t["text_secondary"]};
+  display: inline-block;
+  background: {t["paper"]};
+  border: 1px solid {t["sand_deep"]};
+  color: {t["ink_soft"]};
   border-radius: 999px;
-  padding: 0.24rem 0.72rem;
-  font-size: 0.76rem;
-  font-weight: 500;
-  margin: 0 0.38rem 0.42rem 0;
+  padding: 0.2rem 0.72rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  margin: 0 0.36rem 0.42rem 0;
 }}
 .st-key-welcome_overview_panel {{
-  max-width: 820px;
+  max-width: 880px;
   margin: 0 auto 1rem auto;
 }}
-.scope-callout {{
-  background: {t["glass_bg"]};
-  backdrop-filter: blur(18px) saturate(145%);
-  border: 1px solid {t["border"]};
-  box-shadow: {t["specular"]}, {t["shadow"]};
-  border-radius: 16px;
-  padding: 0.95rem 1.1rem;
-  font-size: 0.89rem;
-  line-height: 1.58;
-  color: {t["text"]};
-  margin: 0.45rem 0 0.9rem 0;
+/* Closing Espresso Footer Colophon Band */
+.ed-footer-band {{
+  background: {t["footer_bg"]};
+  color: {t["footer_text"]};
+  margin: 2.2rem -2.25rem -2.4rem -2.25rem;
+  padding: 2rem 2.25rem 1.85rem 2.25rem;
+  border-top: 1px solid {t["gold_line"]};
+  text-align: center;
+}}
+.ed-footer-title {{
+  font-family: "Fraunces", Georgia, serif;
+  font-style: italic;
+  font-weight: 300;
+  font-size: clamp(1.45rem, 3vw, 2.2rem);
+  color: {t["footer_text"]};
+  margin-bottom: 0.3rem;
+}}
+.ed-footer-sig {{
+  font-family: "Pinyon Script", cursive;
+  font-size: 2rem;
+  color: {t["gold_lt"]};
+  margin: 0.25rem 0 0.65rem 0;
+}}
+.ed-footer-rule {{
+  width: 140px;
+  height: 1px;
+  background: {t["gold_line"]};
+  margin: 0.65rem auto;
+}}
+.ed-footer-meta {{
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: {t["footer_muted"]};
 }}
 /* Responsive Breakpoints (Laptop, Tablet, Mobile) */
 @media (max-width: 900px) {{
  [data-testid="stMain"] .block-container {{
-  padding-left: 1rem;
-  padding-right: 1rem;
-  padding-top: 1rem;
+  margin: 0.35rem auto 1rem auto;
+  padding: 1.05rem 1rem 1.6rem 1rem;
+ }}
+ .ed-marquee {{
+  margin-left: -1rem;
+  margin-right: -1rem;
+ }}
+ .ed-footer-band {{
+  margin: 1.8rem -1rem -1.6rem -1rem;
+  padding: 1.6rem 1rem 1.4rem 1rem;
  }}
  .model-cards-grid {{
   grid-template-columns: repeat(2, minmax(0, 1fr));
  }}
- .welcome-title {{
-  font-size: 1.85rem;
- }}
  .compare-col-divider {{
   border-left: none;
-  border-top: 1px solid {t["border"]};
+  border-top: 1px dashed {t["sand_deep"]};
   padding-left: 0;
   padding-top: 1rem;
   margin-top: 0.5rem;
@@ -1212,23 +1305,30 @@ input::placeholder {{
  .st-key-eval_scope_selector [role="radiogroup"],
  .st-key-chat_model_select [role="radiogroup"] {{
   flex-wrap: wrap;
-  border-radius: 16px;
+  border-radius: 14px;
  }}
 }}
 @media (max-width: 560px) {{
  .model-cards-grid {{
   grid-template-columns: 1fr;
  }}
+ .ed-masthead-bar {{
+  flex-direction: column;
+  gap: 4px;
+ }}
+ .hero-centerpiece {{
+  gap: 10px;
+ }}
  .user-prompt-bubble {{
   max-width: 94%;
  }}
 }}
 @media (prefers-reduced-motion: reduce) {{
- .stApp::before,
- [data-testid="stMain"] .block-container,
- .generated-prose,
- .output-glass-panel,
- .sb-status-dot {{
+ .ed-marquee-track,
+ .ed-seal-spin,
+ .ed-scroll-line,
+ .ed-gold-foil,
+ .output-slip-card {{
   animation: none !important;
   transition: none !important;
  }}
@@ -1236,14 +1336,19 @@ input::placeholder {{
 </style>""".strip()
 
 
-def inject_liquid_glass_theme(theme: str | None = None, reduced_motion: bool = False) -> None:
-    """Inject font links and the single scoped <style> block for the active theme."""
+def inject_editorial_theme(theme: str | None = None, reduced_motion: bool = False) -> None:
+    """Inject Google Fonts and the single scoped editorial <style> block."""
     st.markdown(FONT_LINKS_HTML, unsafe_allow_html=True)
-    st.markdown(build_liquid_glass_css(theme=theme, reduced_motion=reduced_motion), unsafe_allow_html=True)
+    st.markdown(build_editorial_css(theme=theme, reduced_motion=reduced_motion), unsafe_allow_html=True)
+
+
+# Compatibility aliases for any external imports.
+build_liquid_glass_css = build_editorial_css
+inject_liquid_glass_theme = inject_editorial_theme
 
 
 def style_altair_chart(chart: alt.Chart, theme: str | None = None) -> alt.Chart:
-    """Apply Liquid Glass dark/light palette styling to Altair charts."""
+    """Apply reference stationery warm ink & forest/oxblood styling to Altair charts."""
     t = get_theme_tokens(theme)
     return (
         chart.properties(padding={"left": 6, "top": 20, "right": 6, "bottom": 6})
@@ -1254,60 +1359,81 @@ def style_altair_chart(chart: alt.Chart, theme: str | None = None) -> alt.Chart:
             domainColor=t["chart_axis"],
             tickColor=t["chart_axis"],
             labelColor=t["chart_label"],
-            titleColor=t["text"],
-            labelFont="Inter, sans-serif",
-            titleFont="Inter, sans-serif",
+            titleColor=t["ink"],
+            labelFont="Instrument Sans, sans-serif",
+            titleFont="Instrument Sans, sans-serif",
             labelFontSize=11,
             titleFontSize=12,
         )
         .configure_legend(
             orient="bottom",
             labelColor=t["chart_label"],
-            titleColor=t["text"],
-            labelFont="Inter, sans-serif",
-            titleFont="Inter, sans-serif",
+            titleColor=t["ink"],
+            labelFont="Instrument Sans, sans-serif",
+            titleFont="Instrument Sans, sans-serif",
             labelFontSize=11,
         )
         .configure_title(
-            font="Manrope, Inter, sans-serif",
-            fontSize=13,
-            fontWeight=600,
+            font="Fraunces, Georgia, serif",
+            fontSize=14,
+            fontWeight=500,
             color=t["chart_title"],
             anchor="start",
         )
     )
 
 
-def _safe_heading_text(text: str) -> str:
-    """Escape angle brackets in heading strings while preserving literal ampersands."""
-    return text.replace("<", "&lt;").replace(">", "&gt;")
-
-
-def render_glass_page_header(title: str, subtitle: str, icon_name: str = "sparkles", badge_text: str = "") -> None:
-    """Render a consistent Liquid Glass page header with minimal Lucide icon."""
-    icon_html = lucide_svg(icon_name, size=14, stroke_width=2.0)
-    kicker = (
-        f'<div class="hero-kicker">{icon_html}<span>{_safe_heading_text(badge_text)}</span></div>'
-        if badge_text
-        else ""
-    )
+def render_editorial_marquee() -> None:
+    """Render full-width oxblood horizontal scrolling ticker adapted to the 4 trained models."""
+    items = [
+        ("LSTM 1.0", "148,289 Params · 65 Chars"),
+        ("GRU 1.0", "115,777 Params · 65 Chars"),
+        ("LSTM 2.0", "156,256 Params · 160 Ctx"),
+        ("GRU 2.0", "123,744 Params · 160 Ctx"),
+        ("Autoregressive", "Zero Transformers · Pure Character RNNs"),
+    ]
+    row_html = "".join(f"<span>{title} <b>✦</b> {sub} <b>✦</b></span>" for title, sub in items)
     st.markdown(
-        f'<div class="glass-hero-banner">'
-        f"{kicker}"
-        f'<h1 class="page-heading">{_safe_heading_text(title)}</h1>'
-        f'<p class="page-subtitle">{subtitle}</p>'
-        f"</div>",
+        '<div class="ed-marquee" aria-hidden="true">'
+        f'<div class="ed-marquee-track">{row_html}{row_html}</div>'
+        "</div>",
         unsafe_allow_html=True,
     )
 
 
-def render_section_heading(title: str, icon_name: str = "layers", level: int = 2) -> None:
-    """Render a clean section heading paired with a minimal Lucide SVG icon."""
-    tag = "h3" if level == 3 else "h2"
-    svg = lucide_svg(icon_name, size=17, stroke_width=1.9)
+def render_editorial_page_header(
+    title: str,
+    subtitle: str,
+    eyebrow: str = "",
+    emphasis_word: str | None = None,
+) -> None:
+    """Render a centered Fraunces editorial page heading with italic crimson emphasis."""
+    safe_title = _safe_heading_text(title)
+    if emphasis_word and emphasis_word in safe_title:
+        safe_title = safe_title.replace(emphasis_word, f"<em>{emphasis_word}</em>", 1)
+    eyebrow_html = (
+        f'<div class="ed-section-eyebrow">{_safe_heading_text(eyebrow)}</div>'
+        if eyebrow
+        else ""
+    )
     st.markdown(
-        f'<{tag} class="section-heading"><span class="section-icon">{svg}</span>'
-        f"<span>{_safe_heading_text(title)}</span></{tag}>",
+        '<div class="ed-section-header-band">'
+        f"{eyebrow_html}"
+        f'<h1 class="page-heading">{safe_title}</h1>'
+        f'<p class="page-subtitle">{subtitle}</p>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def render_section_heading(title: str, index_label: str = "I.", level: int = 2) -> None:
+    """Render a numbered editorial section heading separated by an archival ledger rule."""
+    tag = "h3" if level == 3 else "h2"
+    st.markdown(
+        f'<{tag} class="section-heading">'
+        f'<span class="section-index">{_safe_heading_text(index_label)}</span>'
+        f"<span>{_safe_heading_text(title)}</span>"
+        f"</{tag}>",
         unsafe_allow_html=True,
     )
 
@@ -1316,28 +1442,47 @@ def render_model_cards_grid(
     model_specs: dict[str, Any],
     active_versions: list[str] | None = None,
 ) -> None:
-    """Render a 4-card Liquid Glass showcase of Original 1.0 & Enhanced 2.0 models."""
+    """Render numbered cardstock leaves (01..04) contrasting LSTM (oxblood) and GRU (forest)."""
     active_set = set(active_versions or [])
     cards_html: list[str] = ['<div class="model-cards-grid">']
-    for ver_label, spec in model_specs.items():
-        is_active = ver_label in active_set
+    for idx, (_ver_key, spec) in enumerate(model_specs.items(), start=1):
+        is_active = spec.version_label in active_set
         is_lstm = spec.architecture == "LSTM"
         active_cls = ("is-active-lstm" if is_lstm else "is-active-gru") if is_active else ""
-        badge_cls = "model-badge-lstm" if is_lstm else "model-badge-gru"
-        status_label = "Active" if is_active else f"v{spec.generation}"
+        head_cls = "model-leaf-head-lstm" if is_lstm else "model-leaf-head-gru"
         domain = "Shakespeare" if spec.generation == "1.0" else "Multi-Domain"
+        edition_tag = f"EDITION {spec.generation}"
+        status_label = "ACTIVE" if is_active else f"V{spec.generation}"
         cards_html.append(
             f'<div class="model-spec-card {active_cls}">'
-            f'<div class="model-card-top">'
-            f'<span class="model-card-name">{html.escape(spec.version_label)}</span>'
-            f'<span class="model-card-ver {badge_cls if is_active else ""}">{html.escape(status_label)}</span>'
-            f"</div>"
+            f'<div class="model-leaf-head {head_cls}">'
+            f"<span>{html.escape(spec.architecture)} ARCH</span>"
+            f"<span>{html.escape(edition_tag)}</span>"
+            "</div>"
+            '<div class="model-leaf-body">'
+            '<div class="model-leaf-num-row">'
+            f'<span class="model-leaf-num">{idx:02d}</span>'
+            f'<span class="model-leaf-status">{html.escape(status_label)}</span>'
+            "</div>"
+            f'<div class="model-card-name">{html.escape(spec.version_label)}</div>'
             f'<div class="model-card-arch">{html.escape(spec.architecture)}(128) · {html.escape(domain)}</div>'
-            f'<div class="model-card-meta">'
+            '<div class="model-card-meta">'
             f"{spec.vocab_size} chars · {spec.sequence_length} ctx<br>"
             f"{spec.parameter_count:,} params"
-            f"</div>"
-            f"</div>"
+            "</div></div></div>"
         )
     cards_html.append("</div>")
     st.markdown("".join(cards_html), unsafe_allow_html=True)
+
+
+def render_editorial_footer() -> None:
+    """Render closing deep-espresso letterpress colophon footer."""
+    st.markdown(
+        '<div class="ed-footer-band">'
+        '<div class="ed-footer-title">SIC Neural Text Studio · <span class="ed-gold-foil">LSTM × GRU</span></div>'
+        '<div class="ed-footer-sig">Crafted by Team D</div>'
+        '<div class="ed-footer-rule"></div>'
+        '<div class="ed-footer-meta">Samsung Innovation Campus · Character-Level Research Editions 1.0 &amp; 2.0</div>'
+        "</div>",
+        unsafe_allow_html=True,
+    )

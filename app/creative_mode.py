@@ -1,4 +1,4 @@
-"""Natural text generation workspace supporting Version 1.0 and Version 2.0 models."""
+"""Natural text generation workspace styled as an editorial letterpress studio."""
 
 from __future__ import annotations
 
@@ -16,8 +16,15 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 try:
-    from app.theme import lucide_svg, render_model_cards_grid  # noqa: E402
+    from app.theme import (  # noqa: E402
+        SPRIG_SVG,
+        render_editorial_marquee,
+        render_model_cards_grid,
+        render_section_heading,
+        rotating_seal_svg,
+    )
     from app.ui_helpers import (  # noqa: E402
+        ALL_MODEL_VERSIONS,
         DEFAULT_GEN_LENGTH,
         DEFAULT_RANDOM_SEED,
         DEFAULT_REPETITION_PENALTY,
@@ -37,7 +44,6 @@ try:
         NEW_GEN_SELECTOR_OPTIONS,
         STEP_GEN_LENGTH,
         STEP_TEMPERATURE,
-        ALL_MODEL_VERSIONS,
         GenerationResult,
         cached_load_enhanced_vocabularies,
         format_generation_download_txt,
@@ -50,8 +56,15 @@ try:
 except ModuleNotFoundError:
     if str(APP_DIR) not in sys.path:
         sys.path.insert(0, str(APP_DIR))
-    from theme import lucide_svg, render_model_cards_grid  # type: ignore[no-redef] # noqa: E402
+    from theme import (  # type: ignore[no-redef] # noqa: E402
+        SPRIG_SVG,
+        render_editorial_marquee,
+        render_model_cards_grid,
+        render_section_heading,
+        rotating_seal_svg,
+    )
     from ui_helpers import (  # type: ignore[no-redef] # noqa: E402
+        ALL_MODEL_VERSIONS,
         DEFAULT_GEN_LENGTH,
         DEFAULT_RANDOM_SEED,
         DEFAULT_REPETITION_PENALTY,
@@ -71,7 +84,6 @@ except ModuleNotFoundError:
         NEW_GEN_SELECTOR_OPTIONS,
         STEP_GEN_LENGTH,
         STEP_TEMPERATURE,
-        ALL_MODEL_VERSIONS,
         GenerationResult,
         cached_load_enhanced_vocabularies,
         format_generation_download_txt,
@@ -84,7 +96,7 @@ except ModuleNotFoundError:
 
 
 def _clear_prompt_input() -> None:
-    """Clear the prompt composer text cleanly via callback."""
+    """Clear the prompt desk text cleanly via callback."""
     st.session_state["prompt_text"] = ""
 
 
@@ -115,7 +127,7 @@ def run_generation_for_versions(
 
     for ver in mixed.eligible_versions:
         spec = get_model_version_spec(ver)
-        with st.spinner(f"Synthesizing {num_chars} characters with {spec.version_label}..."):
+        with st.spinner(f"Composing {num_chars} characters with {spec.version_label}..."):
             outputs[spec.version_label] = generate_for_model_version(
                 spec.version_label,
                 prompt_text=prompt_text,
@@ -160,12 +172,11 @@ def _badge_markup(result: GenerationResult, show_params: bool = False) -> str:
     cls = "model-badge-lstm" if result.model_name == "LSTM" else "model-badge-gru"
     version_tag = result.model_version or result.model_name
     spec = MODEL_VERSION_SPECS.get(version_tag)
-    icon_html = lucide_svg("cpu" if result.model_name == "LSTM" else "zap", size=12, stroke_width=2.0)
     if show_params and spec is not None:
         tag_text = f"{version_tag} · {spec.parameter_count:,} params"
     else:
         tag_text = version_tag
-    return f'<span class="model-badge {cls}">{icon_html}<span>{html.escape(tag_text)}</span></span>'
+    return f'<span class="model-badge {cls}">{html.escape(tag_text)}</span>'
 
 
 def render_generated_output_card(
@@ -173,7 +184,7 @@ def render_generated_output_card(
     key_prefix: str,
     show_params: bool = False,
 ) -> None:
-    """Render translucent Liquid Glass output card with streaming reveal & Copy/Download pills."""
+    """Render an archival printed dispatch slip with tabular telemetry & Copy/Download pills."""
     version_tag = result.model_version or result.model_name
     spec = MODEL_VERSION_SPECS.get(version_tag)
     seed_part = f"Seed {result.random_seed}" if result.random_seed is not None else "Random seed"
@@ -192,13 +203,18 @@ def render_generated_output_card(
     safe_seed = html.escape(result.prompt)
     safe_cont = html.escape(result.continuation)
     badge_html = _badge_markup(result, show_params=show_params)
+    slip_cls = "output-slip-card-lstm" if result.model_name == "LSTM" else "output-slip-card-gru"
+    folio_edition = f"EDITION {spec.generation}" if spec is not None else "SPECIMEN"
 
     st.markdown(
-        f'<div class="output-glass-panel">'
+        f'<div class="output-slip-card {slip_cls}">'
+        '<div class="slip-header-row">'
         f"<div>{badge_html}</div>"
+        f'<div class="slip-edition">SPECIMEN · {html.escape(folio_edition)}</div>'
+        "</div>"
         f'<div class="generated-prose"><span class="generated-prose-seed">{safe_seed}</span>{safe_cont}</div>'
         f'<div class="inline-meta">{" · ".join(meta_parts)}</div>'
-        f"</div>",
+        "</div>",
         unsafe_allow_html=True,
     )
 
@@ -258,7 +274,7 @@ def render_generation_grid(
 
 
 def render_generation_turn(turn_idx: int, turn: dict[str, Any], is_restored: bool = False) -> None:
-    """Render a user prompt bubble and its corresponding versioned response(s)."""
+    """Render a user prompt slip and its corresponding printed model specimen(s)."""
     safe_prompt = html.escape(turn["prompt"])
     seed_lbl = f"Seed {turn['random_seed']}" if turn["random_seed"] is not None else "Random"
     restored_tag = " · Restored" if is_restored else ""
@@ -272,12 +288,12 @@ def render_generation_turn(turn_idx: int, turn: dict[str, Any], is_restored: boo
     ver_summary = " vs ".join(versions) if len(versions) > 1 else versions[0]
 
     st.markdown(
-        f'<div class="user-prompt-row">'
+        '<div class="user-prompt-row">'
         f'<div class="user-prompt-bubble">{safe_prompt}'
         f'<div class="user-prompt-meta">{html.escape(ver_summary)} · '
         f'{turn["num_chars"]} chars · Temp {turn["temperature"]:.2f}{extra_meta} · '
         f'{seed_lbl}{restored_tag}</div>'
-        f"</div></div>",
+        "</div></div>",
         unsafe_allow_html=True,
     )
 
@@ -322,11 +338,11 @@ def _render_welcome_screen(
     orig_presets: dict[str, str],
     on_pick_preset: Callable[[str, str], None],
 ) -> None:
-    """Render centered Liquid Glass AI studio welcome hero, model cards, and prompt chips."""
+    """Render reference-inspired editorial cover, botanical sprigs, marquee & numbered deck."""
     if is_v2_only:
         subtitle = (
-            "Experiment with modern English, storytelling, and multi-domain prompts on our "
-            "Enhanced Version 2.0 (96-char, 160-context) LSTM 2.0 and GRU 2.0 models."
+            "Write modern English, dialogue, or creative prose using our Enhanced Version 2.0 "
+            "recurrent networks across a 96-character vocabulary and 160-step memory horizon."
         )
         try:
             enh_c2i, _ = cached_load_enhanced_vocabularies()
@@ -336,24 +352,47 @@ def _render_welcome_screen(
         key_prefix = "welcome_enh_preset_"
     else:
         subtitle = (
-            "Explore character-level neural predictions across Original Version 1.0 (Shakespeare) "
-            "and Enhanced Version 2.0 (Modern English & Chat) LSTM and GRU models."
+            "A handcrafted character-level laboratory pairing Original Version 1.0 (Shakespeare) "
+            "with Enhanced Version 2.0 (Modern English & Dialogue) LSTM and GRU editions."
         )
         active_presets = orig_presets
         key_prefix = "welcome_preset_"
 
-    kicker_icon = lucide_svg("sparkles", size=14, stroke_width=2.0)
+    with st.expander("Atelier Edition Cover · A Note from Team D", expanded=False):
+        st.markdown(
+            '<div class="ed-cover-card">'
+            '<div class="ed-cover-eyebrow">A character-level specimen, composed for exploration</div>'
+            '<div class="ed-cover-seal">NN</div>'
+            '<div style="font-size:0.74rem; letter-spacing:0.22em; text-transform:uppercase; color:#E5C678; margin-top:0.55rem;">'
+            "FOUR TRAINED EDITIONS · SHAKESPEARE TO MODERN DIALOGUE"
+            "</div></div>",
+            unsafe_allow_html=True,
+        )
+
     st.markdown(
         '<div class="welcome-wrap">'
-        f'<div class="hero-kicker">{kicker_icon}<span>SIC Neural Text Studio · LSTM × GRU</span></div>'
-        '<h1 class="welcome-title">Generate character-level text</h1>'
+        '<div class="hero-kicker">SAMSUNG INNOVATION CAMPUS · TEAM D EDITION</div>'
+        '<div class="welcome-italic-pre">Character-level neural composition</div>'
+        '<div class="hero-centerpiece">'
+        f'<div style="transform:rotate(-12deg);">{SPRIG_SVG}</div>'
+        '<div><h1 class="welcome-title">Generate <span class="ed-gold-foil">character-level</span> text</h1></div>'
+        f'<div style="transform:scaleX(-1) rotate(-12deg);">{SPRIG_SVG}</div>'
+        "</div>"
         f'<p class="welcome-subtitle">{html.escape(subtitle)}</p>'
+        "</div>"
+        '<div class="hero-foot-ornament">'
+        '<div class="ed-scroll-cue"><span class="ed-scroll-line"></span><span>COMPOSE BELOW</span></div>'
+        f'<div class="ed-seal-wrap">{rotating_seal_svg()}</div>'
         "</div>",
         unsafe_allow_html=True,
     )
 
+    render_editorial_marquee()
+
+    render_section_heading("Four Editions, Dealt Face Up", index_label="01.")
     render_model_cards_grid(MODEL_VERSION_SPECS, active_versions=target_versions)
 
+    render_section_heading("Manuscript Starter Slips", index_label="02.")
     with st.container(key="starter_chips"):
         cols = st.columns(len(active_presets))
         for idx, (col, (label, prompt_val)) in enumerate(zip(cols, active_presets.items())):
@@ -379,7 +418,7 @@ def _render_welcome_screen(
                 "| **GRU 2.0** (`gru_enhanced.keras`) | Shakespeare + WikiText-2 + TinyStories + OpenAssistant | 96 chars | 160 chars | 123,744 |\n\n"
                 "All models run locally on integer character IDs without Transformers or external APIs and are "
                 "scoped to character-level pattern continuation rather than ChatGPT-scale reasoning. "
-                "Open **Evaluation & Analytics** for Stage 4 benchmarks or **About Project** for full pipeline & license details."
+                "Open **03 Evaluation** for Stage 4 benchmarks or **04 Models & Info** for full pipeline & license details."
             )
 
 
@@ -392,10 +431,11 @@ def render_new_generation_workspace(
     """Render the New Generation page with explicit 1.0, 2.0, and Compare Models selection."""
     conversation_slot = st.container(key="conversation_thread")
 
+    render_section_heading("Writing Folio & Model Controls", index_label="03.")
     with st.container(border=True, key="prompt_composer"):
         mode = str(
             st.radio(
-                "Model Version",
+                "Select Edition",
                 options=list(NEW_GEN_SELECTOR_OPTIONS),
                 horizontal=True,
                 key="model_mode",
@@ -406,7 +446,7 @@ def render_new_generation_workspace(
         if mode == "Compare Models":
             selected_compare = list(
                 st.multiselect(
-                    "Models to Compare",
+                    "Editions to Compare Side-by-Side",
                     options=list(ALL_MODEL_VERSIONS),
                     key="new_gen_compare_versions",
                     help="Compare any 2 to 4 versions across Version 1.0 and Version 2.0.",
@@ -428,15 +468,15 @@ def render_new_generation_workspace(
         )
 
         placeholder = (
-            'Example: "In 2026, AI research helps people understand..." (Version 2.0 · 96 ASCII chars)'
+            'Begin writing: "In 2026, artificial intelligence assists researchers..." (Version 2.0 · 96 ASCII chars)'
             if is_v2_only
-            else 'Example: "To be, or not to be" or "First Citizen:\\nBefore we proceed" (Version 1.0 · 65 chars)'
+            else 'Begin writing: "To be, or not to be" or "First Citizen:\\nBefore we proceed" (Version 1.0 · 65 chars)'
         )
 
         prompt_text = st.text_area(
             "Starting Seed Prompt",
             key="prompt_text",
-            height=90,
+            height=96,
             label_visibility="collapsed",
             placeholder=placeholder,
         )
@@ -577,7 +617,7 @@ def render_new_generation_workspace(
         with c_send:
             generate_clicked = st.button(
                 "Generate",
-                icon=":material/arrow_upward:",
+                icon=":material/edit:",
                 type="primary",
                 disabled=not prompt_valid,
                 key="generate_button",
@@ -631,6 +671,7 @@ def render_new_generation_workspace(
             )
         else:
             active_idx = st.session_state.get("active_turn_index")
+            render_section_heading("Printed Specimens", index_label="I.")
             for idx, turn in enumerate(history):
                 render_generation_turn(
                     idx,
