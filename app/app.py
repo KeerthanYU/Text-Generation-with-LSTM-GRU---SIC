@@ -190,7 +190,6 @@ def _init_session_state(presets: dict[str, str]) -> None:
         "ui_theme_toggle": "Dark",
         "ui_reduced_motion": False,
         "prompt_text": default_prompt,
-        "compare_prompt_text": default_prompt,
         "chat_history": [],
         "last_generation": None,
         "last_comparison": None,
@@ -198,7 +197,6 @@ def _init_session_state(presets: dict[str, str]) -> None:
         "model_mode": "LSTM 1.0",
         "model_mode_last": "LSTM 1.0",
         "new_gen_compare_versions": ["LSTM 1.0", "GRU 1.0"],
-        "compare_models_multiselect": ["LSTM 1.0", "GRU 1.0"],
         "gen_length_slider": DEFAULT_GEN_LENGTH,
         "temperature_slider": DEFAULT_TEMPERATURE,
         "top_k_slider": DEFAULT_TOP_K,
@@ -511,6 +509,7 @@ def _render_model_comparison_page(
             st.multiselect(
                 "Model Versions to Compare",
                 options=list(ALL_MODEL_VERSIONS),
+                default=["LSTM 1.0", "GRU 1.0"],
                 key="compare_models_multiselect",
                 help="Select 2 to 4 versions (LSTM 1.0, GRU 1.0, LSTM 2.0, GRU 2.0).",
             )
@@ -547,8 +546,10 @@ def _render_model_comparison_page(
                 on_change=_on_compare_preset_change,
                 args=(active_presets,),
             )
+            default_comp_prompt = next(iter(active_presets.values()), "To be, or not to be")
             comp_prompt = st.text_area(
                 "Starting Prompt",
+                value=default_comp_prompt,
                 key="compare_prompt_text",
                 height=110,
                 placeholder="Enter a starting prompt to run side-by-side comparison...",
@@ -1153,7 +1154,7 @@ def _render_stage4_evaluation_section(
         k1,
         "Native Held-Out Loss / PPL",
         [
-            (v, version_colors[v], f"{models_data[v]['native_test']['test_loss']:.4f} ({models_data[v]['native_test']['perplexity']:.2f})")
+            (v, version_colors[v], f"{models_data[v]['native_test']['test_loss']:.4f} · {models_data[v]['native_test']['perplexity']:.2f}")
             for v in versions
         ],
     )
@@ -1161,7 +1162,7 @@ def _render_stage4_evaluation_section(
         k2,
         f"Common 0..64 Acc ({common_meta.get('common_leak_free_count', 0):,})",
         [
-            (v, version_colors[v], f"{models_data[v]['common_eval']['final_step_accuracy']*100:.2f}% (L {models_data[v]['common_eval']['final_step_loss']:.3f})")
+            (v, version_colors[v], f"{models_data[v]['common_eval']['final_step_accuracy']*100:.2f}% · L {models_data[v]['common_eval']['final_step_loss']:.2f}")
             for v in versions
         ],
     )
@@ -1169,7 +1170,7 @@ def _render_stage4_evaluation_section(
         k3,
         "Parameters & Size (.keras)",
         [
-            (v, version_colors[v], f"{models_data[v]['metadata']['total_parameters']:,} ({models_data[v]['metadata']['model_file_size_mb']:.3f} MB)")
+            (v, version_colors[v], f"{models_data[v]['metadata']['total_parameters']:,} · {models_data[v]['metadata']['model_file_size_mb']:.2f}MB")
             for v in versions
         ],
     )
@@ -1177,7 +1178,7 @@ def _render_stage4_evaluation_section(
         k4,
         "Warmed CPU Speed / Step",
         [
-            (v, version_colors[v], f"{models_data[v]['latency']['generation_chars_per_sec']:.1f} c/s ({models_data[v]['latency']['single_step_mean_ms']:.2f} ms)")
+            (v, version_colors[v], f"{models_data[v]['latency']['generation_chars_per_sec']:.1f}/s · {models_data[v]['latency']['single_step_mean_ms']:.2f}ms")
             for v in versions
         ],
     )
@@ -1314,7 +1315,7 @@ def _render_stage4_evaluation_section(
             .mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5)
             .encode(
                 x=alt.X("Model:N", sort=versions, title="Model Version"),
-                y=alt.Y("Gen Speed (chars/s):Q", title="Characters / Second (CPU, Higher Faster)"),
+                y=alt.Y("Gen Speed (chars/s):Q", title="Throughput (chars/s)"),
                 color=alt.Color("Model:N", scale=version_scale, legend=None),
                 tooltip=["Model", "Gen Speed (chars/s)", "Step Latency (ms)"],
             )
@@ -1365,7 +1366,7 @@ def _render_stage4_evaluation_section(
                 .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
                 .encode(
                     x=alt.X("Temperature:N", title="Sampling Temperature"),
-                    y=alt.Y("3-Gram Rep Rate:Q", title="Repeated 3-Gram Fraction (Lower = Less Loop)"),
+                    y=alt.Y("3-Gram Rep Rate:Q", title="3-Gram Repetition Rate"),
                     color=alt.Color("Model:N", scale=version_scale, title=""),
                     xOffset=alt.XOffset("Model:N", sort=versions),
                     tooltip=["Temperature", "Model", "3-Gram Rep Rate"],

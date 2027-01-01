@@ -475,7 +475,7 @@ def render_new_generation_workspace(
                 prompt_err_msg = f"Required vocabulary file missing: {file_err}"
                 st.error(prompt_err_msg)
 
-        c_info, c_params, c_clear, c_send = st.columns([1.85, 2.35, 0.72, 1.08], vertical_alignment="center")
+        c_info, c_params, c_clear, c_send = st.columns([1.65, 2.45, 0.90, 1.15], vertical_alignment="center")
         with c_info:
             if target_versions:
                 if mode == "Compare Models":

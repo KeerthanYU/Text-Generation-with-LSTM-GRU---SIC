@@ -314,7 +314,7 @@ html, body, .stApp {{
   animation: {anim_rule};
 }}
 [data-testid="stAppViewContainer"],
-[data-testid="stAppViewContainer"] > .main,
+[data-testid="stMain"],
 [data-testid="stHeader"] {{
   background: transparent !important;
   color: {t["text"]} !important;
@@ -325,7 +325,7 @@ html, body, .stApp {{
   color: {t["text_secondary"]} !important;
   fill: currentColor;
 }}
-[data-testid="stAppViewContainer"] > .main .block-container {{
+[data-testid="stMain"] .block-container {{
   position: relative;
   z-index: 1;
   max-width: 1000px;
@@ -837,14 +837,35 @@ input[type="number"] {{
   border-color: {t["border"]} !important;
   border-radius: 12px !important;
 }}
+[data-testid="stTextAreaRootElement"],
+[data-testid="stTextInputRootElement"],
+[data-baseweb="textarea"],
+[data-baseweb="input"],
+[data-baseweb="base-input"] {{
+  background: {t["input_bg"]} !important;
+  background-color: {t["input_bg"]} !important;
+  color: {t["text"]} !important;
+  border-color: {t["border"]} !important;
+  border-radius: 12px !important;
+}}
+.st-key-prompt_composer [data-testid="stTextAreaRootElement"],
+.st-key-prompt_composer [data-baseweb="textarea"],
+.st-key-prompt_composer [data-baseweb="base-input"],
 .st-key-prompt_composer textarea,
+.st-key-chat_composer [data-testid="stTextAreaRootElement"],
+.st-key-chat_composer [data-baseweb="textarea"],
+.st-key-chat_composer [data-baseweb="base-input"],
 .st-key-chat_composer textarea {{
   background: transparent !important;
+  background-color: transparent !important;
   border: none !important;
   box-shadow: none !important;
   color: {t["text"]} !important;
   font-size: 0.98rem !important;
   line-height: 1.56 !important;
+}}
+.st-key-prompt_composer textarea,
+.st-key-chat_composer textarea {{
   padding-left: 0.2rem !important;
 }}
 .st-key-prompt_composer textarea::placeholder,
@@ -858,43 +879,66 @@ input::placeholder {{
   outline: none !important;
   box-shadow: none !important;
 }}
-/* Primary & Secondary Glass Buttons (Main Workspace) */
-[data-testid="stAppViewContainer"] > .main button[kind="primary"] {{
+/* Primary & Secondary Glass Buttons (Main Workspace & Composer) */
+[data-testid="stMain"] button[kind="primary"],
+[data-testid="stMain"] button[data-testid="stBaseButton-primary"] {{
   background: {t["cta_grad"]} !important;
   color: #FFFFFF !important;
   border-radius: 999px !important;
   border: 1px solid rgba(255, 255, 255, 0.18) !important;
   font-weight: 600 !important;
+  white-space: nowrap !important;
   box-shadow: 0 6px 18px rgba(59, 130, 246, 0.26) !important;
   transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease !important;
 }}
-[data-testid="stAppViewContainer"] > .main button[kind="primary"]:hover:not(:disabled) {{
+[data-testid="stMain"] button[kind="primary"]:hover:not(:disabled),
+[data-testid="stMain"] button[data-testid="stBaseButton-primary"]:hover:not(:disabled) {{
   background: {t["cta_grad_hover"]} !important;
   transform: translateY(-1px);
   box-shadow: 0 10px 24px rgba(59, 130, 246, 0.36) !important;
 }}
-[data-testid="stAppViewContainer"] > .main button[kind="primary"]:disabled {{
+[data-testid="stMain"] button[kind="primary"]:disabled,
+[data-testid="stMain"] button[data-testid="stBaseButton-primary"]:disabled {{
   background: {t["glass_surface"]} !important;
   color: {t["text_muted"]} !important;
   border-color: {t["border"]} !important;
   box-shadow: none !important;
 }}
-[data-testid="stAppViewContainer"] > .main button[kind="secondary"],
-[data-testid="stAppViewContainer"] > .main [data-testid="stPopover"] > button,
-[data-testid="stAppViewContainer"] > .main [data-testid="stDownloadButton"] > button {{
+[data-testid="stMain"] button[kind="secondary"],
+[data-testid="stMain"] button[data-testid="stBaseButton-secondary"],
+[data-testid="stMain"] [data-testid="stPopover"] button,
+[data-testid="stMain"] [data-testid="stDownloadButton"] button {{
   background: {t["glass_bg"]} !important;
   color: {t["text"]} !important;
   border: 1px solid {t["border"]} !important;
   border-radius: 999px !important;
+  white-space: nowrap !important;
   box-shadow: {t["specular"]} !important;
   transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease !important;
 }}
-[data-testid="stAppViewContainer"] > .main button[kind="secondary"]:hover:not(:disabled),
-[data-testid="stAppViewContainer"] > .main [data-testid="stPopover"] > button:hover,
-[data-testid="stAppViewContainer"] > .main [data-testid="stDownloadButton"] > button:hover {{
+[data-testid="stMain"] button[kind="secondary"]:hover:not(:disabled),
+[data-testid="stMain"] button[data-testid="stBaseButton-secondary"]:hover:not(:disabled),
+[data-testid="stMain"] [data-testid="stPopover"] button:hover:not(:disabled),
+[data-testid="stMain"] [data-testid="stDownloadButton"] button:hover:not(:disabled) {{
   background: {t["glass_hover"]} !important;
   border-color: {t["border_strong"]} !important;
+  color: {t["text"]} !important;
   transform: translateY(-1px);
+}}
+[data-testid="stMain"] button[kind="secondary"]:disabled,
+[data-testid="stMain"] button[data-testid="stBaseButton-secondary"]:disabled {{
+  background: {t["glass_surface"]} !important;
+  color: {t["text_muted"]} !important;
+  border-color: {t["border"]} !important;
+  opacity: 0.65;
+}}
+[data-testid="stNumberInput"] button {{
+  background: {t["glass_surface"]} !important;
+  color: {t["text"]} !important;
+  border-color: {t["border"]} !important;
+}}
+[data-testid="stNumberInput"] button:hover {{
+  background: {t["glass_hover"]} !important;
 }}
 /* Segmented Liquid Glass Radios */
 .st-key-model_mode [role="radiogroup"],
@@ -955,10 +999,13 @@ input::placeholder {{
   color: {t["text"]} !important;
 }}
 [data-baseweb="tag"] {{
-  background: {t["lstm_bg"]} !important;
-  color: {t["lstm_text"]} !important;
+  background-color: {t["lstm_bg"]} !important;
   border: 1px solid {t["lstm_border"]} !important;
   border-radius: 999px !important;
+}}
+[data-baseweb="tag"] span,
+[data-baseweb="tag"] svg {{
+  color: {t["lstm_text"]} !important;
 }}
 [data-baseweb="popover"] > div {{
   background: {t["popover_bg"]} !important;
@@ -990,6 +1037,14 @@ input::placeholder {{
 [data-testid="stAlert"] {{
   border-radius: 14px !important;
   backdrop-filter: blur(14px) !important;
+}}
+[data-testid="stVegaLiteChart"],
+[data-testid="stVegaLiteChart"] > div,
+[data-testid="stVegaLiteChart"] svg {{
+  overflow: visible !important;
+}}
+[data-testid="stVegaLiteChart"] {{
+  padding-top: 0.45rem !important;
 }}
 /* Page Headings, KPI Glass Cards & Architectural Elements */
 .glass-hero-banner {{
@@ -1066,9 +1121,10 @@ input::placeholder {{
 .kpi-values {{
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
   font-variant-numeric: tabular-nums;
-  font-size: 0.86rem;
-  line-height: 1.6;
+  font-size: 0.76rem;
+  line-height: 1.64;
   color: {t["text"]};
+  white-space: nowrap;
 }}
 .validation-warn-box {{
   background: {t["warn_bg"]};
@@ -1128,7 +1184,7 @@ input::placeholder {{
 }}
 /* Responsive Breakpoints (Laptop, Tablet, Mobile) */
 @media (max-width: 900px) {{
- [data-testid="stAppViewContainer"] > .main .block-container {{
+ [data-testid="stMain"] .block-container {{
   padding-left: 1rem;
   padding-right: 1rem;
   padding-top: 1rem;
@@ -1169,7 +1225,7 @@ input::placeholder {{
 }}
 @media (prefers-reduced-motion: reduce) {{
  .stApp::before,
- [data-testid="stAppViewContainer"] > .main .block-container,
+ [data-testid="stMain"] .block-container,
  .generated-prose,
  .output-glass-panel,
  .sb-status-dot {{
@@ -1190,7 +1246,8 @@ def style_altair_chart(chart: alt.Chart, theme: str | None = None) -> alt.Chart:
     """Apply Liquid Glass dark/light palette styling to Altair charts."""
     t = get_theme_tokens(theme)
     return (
-        chart.configure_view(strokeWidth=0, fill="transparent")
+        chart.properties(padding={"left": 6, "top": 20, "right": 6, "bottom": 6})
+        .configure_view(strokeWidth=0, fill="transparent")
         .configure(background="transparent")
         .configure_axis(
             gridColor=t["chart_grid"],
@@ -1213,7 +1270,7 @@ def style_altair_chart(chart: alt.Chart, theme: str | None = None) -> alt.Chart:
         )
         .configure_title(
             font="Manrope, Inter, sans-serif",
-            fontSize=14,
+            fontSize=13,
             fontWeight=600,
             color=t["chart_title"],
             anchor="start",
