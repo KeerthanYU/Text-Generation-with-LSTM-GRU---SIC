@@ -308,9 +308,9 @@ html, body, .stApp {{
   pointer-events: none;
   z-index: 0;
   background-image:
-    radial-gradient(58% 50% at 14% 10%, {t["orb_blue"]}, transparent 68%),
-    radial-gradient(52% 46% at 86% 12%, {t["orb_violet"]}, transparent 68%),
-    radial-gradient(56% 44% at 50% 92%, {t["orb_cyan"]}, transparent 70%);
+   radial-gradient(58% 50% at 14% 10%, {t["orb_blue"]}, transparent 68%),
+   radial-gradient(52% 46% at 86% 12%, {t["orb_violet"]}, transparent 68%),
+   radial-gradient(56% 44% at 50% 92%, {t["orb_cyan"]}, transparent 70%);
   animation: {anim_rule};
 }}
 [data-testid="stAppViewContainer"],
@@ -1221,18 +1221,23 @@ def style_altair_chart(chart: alt.Chart, theme: str | None = None) -> alt.Chart:
     )
 
 
+def _safe_heading_text(text: str) -> str:
+    """Escape angle brackets in heading strings while preserving literal ampersands."""
+    return text.replace("<", "&lt;").replace(">", "&gt;")
+
+
 def render_glass_page_header(title: str, subtitle: str, icon_name: str = "sparkles", badge_text: str = "") -> None:
     """Render a consistent Liquid Glass page header with minimal Lucide icon."""
     icon_html = lucide_svg(icon_name, size=14, stroke_width=2.0)
     kicker = (
-        f'<div class="hero-kicker">{icon_html}<span>{html.escape(badge_text)}</span></div>'
+        f'<div class="hero-kicker">{icon_html}<span>{_safe_heading_text(badge_text)}</span></div>'
         if badge_text
         else ""
     )
     st.markdown(
         f'<div class="glass-hero-banner">'
         f"{kicker}"
-        f'<h1 class="page-heading">{html.escape(title)}</h1>'
+        f'<h1 class="page-heading">{_safe_heading_text(title)}</h1>'
         f'<p class="page-subtitle">{subtitle}</p>'
         f"</div>",
         unsafe_allow_html=True,
@@ -1245,7 +1250,7 @@ def render_section_heading(title: str, icon_name: str = "layers", level: int = 2
     svg = lucide_svg(icon_name, size=17, stroke_width=1.9)
     st.markdown(
         f'<{tag} class="section-heading"><span class="section-icon">{svg}</span>'
-        f'<span>{html.escape(title)}</span></{tag}>',
+        f"<span>{_safe_heading_text(title)}</span></{tag}>",
         unsafe_allow_html=True,
     )
 
