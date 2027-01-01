@@ -602,6 +602,51 @@ class TestStreamlitAppEndToEnd(unittest.TestCase):
         self.assertIn("Conversational AI", chat_mds)
         self.assertIn("<code>USER:</code>", chat_mds)
 
+    def test_liquid_glass_theme_toggle_and_clear_prompt(self) -> None:
+        from app.theme import build_liquid_glass_css
+
+        for mode in ("dark", "light"):
+            css = build_liquid_glass_css(theme=mode, reduced_motion=False)
+            self.assertTrue(css.startswith("<style>") and css.endswith("</style>"))
+            self.assertFalse(any(line.startswith("    ") for line in css.splitlines()))
+            self.assertFalse(any(esc in css for esc in (r"\*", r"\_", r"\:")))
+
+        app_path = str(PROJECT_ROOT / "app" / "app.py")
+        at = AppTest.from_file(app_path, default_timeout=60)
+        at.run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["ui_theme"], "dark")
+
+        # Verify Liquid Glass brand, Lucide SVGs, and 4-model showcase cards render on welcome screen
+        all_mds = "\n".join(m.value for m in at.markdown)
+        self.assertIn("sb-brand-card", all_mds)
+        self.assertIn("model-cards-grid", all_mds)
+        self.assertIn("<svg", all_mds)
+        dark_css = [m.value for m in at.markdown if "<style>" in m.value][0]
+        self.assertIn("color-scheme: dark", dark_css)
+
+        # Toggle Light theme + Reduced Motion cleanly
+        at.radio(key="ui_theme_toggle").set_value("Light").run()
+        at.checkbox(key="ui_reduced_motion").set_value(True).run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["ui_theme"], "light")
+        light_css = [m.value for m in at.markdown if "<style>" in m.value][0]
+        self.assertIn("color-scheme: light", light_css)
+        self.assertIn("#F3F7FD", light_css)
+
+        # Verify Clear Prompt button empties prompt_text and disables Generate cleanly
+        at.button(key="clear_prompt_btn").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["prompt_text"], "")
+        self.assertTrue(at.button(key="generate_button").disabled)
+
+        # Restore preset & switch back to Dark mode cleanly across navigation
+        at.button(key="welcome_preset_0").click().run()
+        at.radio(key="ui_theme_toggle").set_value("Dark").run()
+        at.button(key="nav_btn_1").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["ui_theme"], "dark")
+
 
 if __name__ == "__main__":
     unittest.main()
