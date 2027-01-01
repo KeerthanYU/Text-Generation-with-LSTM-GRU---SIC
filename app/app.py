@@ -1,4 +1,4 @@
-"""SIC — Neural Text Studio: Google Gemini-inspired Streamlit UI for LSTM vs GRU."""
+"""SIC — Neural Text Studio: Liquid Glass AI Workspace for LSTM vs GRU."""
 
 from __future__ import annotations
 
@@ -21,6 +21,16 @@ for path_entry in (str(APP_DIR), str(PROJECT_ROOT)):
 sys.path.insert(0, str(PROJECT_ROOT))
 
 try:
+    from app.theme import (  # noqa: E402
+        brand_logo_svg,
+        get_active_theme,
+        get_theme_tokens,
+        inject_liquid_glass_theme,
+        render_glass_page_header,
+        render_model_cards_grid,
+        render_section_heading,
+        style_altair_chart,
+    )
     from app.ui_helpers import (  # noqa: E402
         ALL_MODEL_VERSIONS,
         DEFAULT_GEN_LENGTH,
@@ -65,6 +75,16 @@ try:
 except ModuleNotFoundError:
     if str(APP_DIR) not in sys.path:
         sys.path.insert(0, str(APP_DIR))
+    from theme import (  # type: ignore[no-redef] # noqa: E402
+        brand_logo_svg,
+        get_active_theme,
+        get_theme_tokens,
+        inject_liquid_glass_theme,
+        render_glass_page_header,
+        render_model_cards_grid,
+        render_section_heading,
+        style_altair_chart,
+    )
     from ui_helpers import (  # type: ignore[no-redef] # noqa: E402
         ALL_MODEL_VERSIONS,
         DEFAULT_GEN_LENGTH,
@@ -109,16 +129,8 @@ except ModuleNotFoundError:
 
 
 # ==========================================
-# DESIGN TOKENS & NAVIGATION CONFIGURATION
+# NAVIGATION & GRAPH MAPPING CONFIGURATION
 # ==========================================
-
-LSTM_COLOR = "#0B57D0"
-LSTM_SOFT_BG = "#E8F0FE"
-LSTM_DARK_TEXT = "#0842A0"
-
-GRU_COLOR = "#0F766E"
-GRU_SOFT_BG = "#E6F4F1"
-GRU_DARK_TEXT = "#0D5D56"
 
 NAV_ITEMS: list[tuple[str, str]] = [
     ("New Generation", ":material/edit_square:"),
@@ -165,526 +177,7 @@ st.set_page_config(
 
 
 # ==========================================
-# SCOPED GEMINI-INSPIRED CSS
-# ==========================================
-
-def _inject_gemini_css() -> None:
-    """Apply calm, Gemini-inspired light-mode styling with safe system fallbacks."""
-    st.markdown(
-        '<link rel="preconnect" href="https://fonts.googleapis.com">\n'
-        '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
-        '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">',
-        unsafe_allow_html=True,
-    )
-    raw_css = """
-<style>
-html, body, .stApp {
-  background-color: #FFFFFF;
-  color: #1F1F1F;
-  font-family: "Inter", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-}
-[data-testid="stAppViewContainer"] > .main .block-container {
-  max-width: 960px;
-  padding-top: 1.5rem;
-  padding-bottom: 2.5rem;
-}
-.narrow-column {
-  max-width: 760px;
-  margin: 0 auto;
-}
-@media (max-width: 900px) {
-  [data-testid="stAppViewContainer"] > .main .block-container {
-   padding-left: 1rem;
-   padding-right: 1rem;
-   padding-top: 1rem;
-  }
-}
-/* Minimal ice-mist sidebar */
-section[data-testid="stSidebar"] {
-  background-color: #F0F4F9 !important;
-  border-right: none !important;
-  min-width: 245px;
-  max-width: 268px;
-}
-section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {
-  padding-top: 1.15rem;
-  padding-left: 0.85rem;
-  padding-right: 0.85rem;
-}
-section[data-testid="stSidebar"] hr {
-  border-color: #DDE3EA;
-  margin: 0.85rem 0;
-}
-.sb-brand-primary {
-  font-size: 1.08rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: #1F1F1F;
-  line-height: 1.2;
-}
-.sb-brand-sub {
-  font-size: 0.80rem;
-  font-weight: 500;
-  color: #444746;
-  margin-top: 0.15rem;
-  margin-bottom: 0.9rem;
-}
-.sb-section-title {
-  font-size: 0.69rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #5F6368;
-  margin: 0.35rem 0 0.45rem 0;
-}
-/* Sidebar buttons & active state */
-.st-key-new_gen_btn button {
-  background-color: #E4EAF2 !important;
-  color: #1F1F1F !important;
-  border: 1px solid #DDE3EA !important;
-  border-radius: 999px !important;
-  font-weight: 500 !important;
-  padding: 0.5rem 0.9rem !important;
-  justify-content: flex-start !important;
-  transition: background-color 0.15s ease !important;
-}
-.st-key-new_gen_btn button:hover {
-  background-color: #D8E1EE !important;
-}
-section[data-testid="stSidebar"] [class*="st-key-nav_btn_"] button {
-  background-color: transparent !important;
-  color: #444746 !important;
-  border: none !important;
-  border-radius: 999px !important;
-  justify-content: flex-start !important;
-  font-weight: 400 !important;
-  padding: 0.42rem 0.8rem !important;
-  margin-bottom: 0.1rem !important;
-  transition: background-color 0.15s ease !important;
-}
-section[data-testid="stSidebar"] [class*="st-key-nav_btn_"] button:hover {
-  background-color: #E4EAF2 !important;
-  color: #1F1F1F !important;
-}
-section[data-testid="stSidebar"] [class*="st-key-nav_btn_"] button[kind="primary"] {
-  background-color: #D3E3FD !important;
-  color: #0842A0 !important;
-  font-weight: 600 !important;
-}
-section[data-testid="stSidebar"] [class*="st-key-hist_btn_"] button {
-  background-color: transparent !important;
-  color: #444746 !important;
-  border: none !important;
-  border-radius: 8px !important;
-  justify-content: flex-start !important;
-  font-size: 0.82rem !important;
-  padding: 0.32rem 0.5rem !important;
-  text-align: left !important;
-}
-section[data-testid="stSidebar"] [class*="st-key-hist_btn_"] button:hover {
-  background-color: #E4EAF2 !important;
-  color: #1F1F1F !important;
-}
-.st-key-clear_history_btn button {
-  background-color: transparent !important;
-  color: #5F6368 !important;
-  border: 1px solid #DDE3EA !important;
-  border-radius: 8px !important;
-  font-size: 0.80rem !important;
-  padding: 0.35rem 0.65rem !important;
-}
-.st-key-clear_history_btn button:hover {
-  background-color: #E4EAF2 !important;
-  color: #1F1F1F !important;
-}
-.sb-status-row {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-size: 0.79rem;
-  color: #444746;
-  margin-top: 0.55rem;
-}
-.sb-status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background-color: #1E8E3E;
-  display: inline-block;
-  flex-shrink: 0;
-}
-.sb-footer-note {
-  font-size: 0.75rem;
-  color: #5F6368;
-  margin-top: 0.35rem;
-  line-height: 1.45;
-}
-.sb-hist-dot-lstm {
-  color: #0B57D0;
-  font-weight: 700;
-  font-size: 0.78rem;
-}
-.sb-hist-dot-gru {
-  color: #0F766E;
-  font-weight: 700;
-  font-size: 0.78rem;
-}
-/* Welcome empty state */
-.welcome-wrap {
-  max-width: 760px;
-  margin: 0 auto;
-  text-align: center;
-  padding: 4.5rem 1rem 2rem 1rem;
-}
-.welcome-title {
-  font-size: 2rem;
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  color: #1F1F1F;
-  margin: 0 0 0.5rem 0;
-  line-height: 1.2;
-}
-.welcome-subtitle {
-  font-size: 0.98rem;
-  color: #444746;
-  margin: 0 auto;
-  max-width: 560px;
-  line-height: 1.6;
-}
-/* Starter prompt chips */
-.st-key-starter_chips {
-  max-width: 760px;
-  margin: 0 auto 1.5rem auto;
-}
-.st-key-starter_chips button {
-  background-color: #F0F4F9 !important;
-  color: #1F1F1F !important;
-  border: 1px solid #DDE3EA !important;
-  border-radius: 16px !important;
-  padding: 0.75rem 1rem !important;
-  font-size: 0.86rem !important;
-  min-height: 3.9rem !important;
-  text-align: left !important;
-  transition: background-color 0.15s ease, border-color 0.15s ease !important;
-}
-.st-key-starter_chips button:hover {
-  background-color: #E4EAF2 !important;
-  border-color: #CBD5E1 !important;
-}
-/* Conversation column & message layout */
-.st-key-conversation_thread {
-  max-width: 760px;
-  margin: 0 auto;
-}
-.user-prompt-row {
-  display: flex;
-  justify-content: flex-end;
-  margin: 0.75rem 0 0.9rem 0;
-}
-.user-prompt-bubble {
-  background-color: #F0F4F9;
-  color: #1F1F1F;
-  border-radius: 18px;
-  padding: 0.8rem 1.1rem;
-  max-width: 82%;
-  font-size: 0.96rem;
-  line-height: 1.55;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-.user-prompt-meta {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 0.74rem;
-  color: #5F6368;
-  margin-top: 0.35rem;
-  font-variant-numeric: tabular-nums;
-}
-/* Borderless AI generated response on white workspace */
-.model-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  border-radius: 8px;
-  padding: 0.2rem 0.6rem;
-  margin-bottom: 0.55rem;
-  letter-spacing: 0.01em;
-}
-.model-badge-lstm {
-  background-color: #E8F0FE;
-  color: #0842A0;
-}
-.model-badge-gru {
-  background-color: #E6F4F1;
-  color: #0D5D56;
-}
-.generated-prose {
-  color: #1F1F1F;
-  font-size: 1rem;
-  line-height: 1.68;
-  white-space: pre-wrap;
-  word-break: break-word;
-  margin: 0.15rem 0 0.65rem 0;
-}
-.generated-prose-seed {
-  color: #444746;
-  font-weight: 500;
-}
-.inline-meta {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 0.78rem;
-  color: #5F6368;
-  font-variant-numeric: tabular-nums;
-  margin-bottom: 0.55rem;
-}
-[class*="st-key-output_actions_"] {
-  margin-top: 0.15rem;
-  margin-bottom: 0.35rem;
-}
-[class*="st-key-output_actions_"] [data-testid="stElementContainer"],
-[class*="st-key-output_actions_"] [data-testid="stPopover"],
-[class*="st-key-output_actions_"] [data-testid="stPopover"] > div,
-[class*="st-key-output_actions_"] [data-testid="stDownloadButton"] {
-  width: auto !important;
-  flex: 0 0 auto !important;
-  max-width: 100% !important;
-}
-[class*="st-key-output_actions_"] [data-testid="stPopover"] button,
-[class*="st-key-output_actions_"] [data-testid="stDownloadButton"] button {
-  width: auto !important;
-  min-width: max-content !important;
-  height: 2.35rem !important;
-  min-height: 2.35rem !important;
-  padding: 0.42rem 0.95rem !important;
-  border-radius: 999px !important;
-  border: 1px solid #DDE3EA !important;
-  background-color: #FFFFFF !important;
-  color: #1F1F1F !important;
-  font-size: 0.86rem !important;
-  font-weight: 500 !important;
-  line-height: 1.2 !important;
-  white-space: nowrap !important;
-  word-break: normal !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 0.35rem !important;
-  margin: 0 !important;
-  transition: background-color 0.15s ease, border-color 0.15s ease !important;
-}
-[class*="st-key-output_actions_"] [data-testid="stPopover"] button:hover,
-[class*="st-key-output_actions_"] [data-testid="stDownloadButton"] button:hover {
-  background-color: #F0F4F9 !important;
-  border-color: #CBD5E1 !important;
-  color: #1F1F1F !important;
-}
-[class*="st-key-output_actions_"] [data-testid="stPopover"] button *,
-[class*="st-key-output_actions_"] [data-testid="stDownloadButton"] button * {
-  white-space: nowrap !important;
-  word-break: normal !important;
-}
-.compare-col-divider {
-  border-left: 1px solid #DDE3EA;
-  padding-left: 1.15rem;
-}
-@media (max-width: 900px) {
-  .compare-col-divider {
-   border-left: none;
-   border-top: 1px solid #DDE3EA;
-   padding-left: 0;
-   padding-top: 1rem;
-   margin-top: 0.5rem;
-  }
-  .st-key-model_mode [role="radiogroup"] {
-   flex-wrap: wrap;
-   border-radius: 16px;
-  }
-}
-/* Floating Gemini-style rounded prompt composer */
-.st-key-prompt_composer {
-  max-width: 760px;
-  margin: 1.5rem auto 0 auto;
-  background-color: #FFFFFF !important;
-  border: 1px solid #DDE3EA !important;
-  border-radius: 24px !important;
-  padding: 0.9rem 1.1rem 0.8rem 1.1rem !important;
-  box-shadow: 0 2px 16px rgba(15, 23, 42, 0.05) !important;
-}
-.st-key-prompt_composer textarea {
-  background-color: #FFFFFF !important;
-  border: none !important;
-  box-shadow: none !important;
-  color: #1F1F1F !important;
-  font-size: 0.98rem !important;
-  line-height: 1.55 !important;
-  padding-left: 0.2rem !important;
-}
-.st-key-prompt_composer textarea:focus {
-  outline: none !important;
-  box-shadow: none !important;
-}
-.st-key-prompt_composer button[kind="primary"] {
-  background-color: #0B57D0 !important;
-  color: #FFFFFF !important;
-  border-radius: 999px !important;
-  border: none !important;
-  font-weight: 500 !important;
-}
-.st-key-prompt_composer button[kind="primary"]:hover:not(:disabled) {
-  background-color: #0842A0 !important;
-}
-.st-key-prompt_composer button[kind="primary"]:disabled {
-  background-color: #E4EAF2 !important;
-  color: #5F6368 !important;
-}
-.st-key-model_mode [role="radiogroup"] {
-  background-color: #F0F4F9;
-  border: 1px solid #DDE3EA;
-  border-radius: 999px;
-  padding: 3px 6px;
-  gap: 2px;
-}
-.st-key-model_mode [role="radiogroup"] label {
-  border-radius: 999px;
-  padding: 0.2rem 0.55rem;
-  margin: 0 !important;
-  accent-color: #0B57D0;
-  transition: background-color 0.15s ease;
-}
-.st-key-model_mode [role="radiogroup"] label:has(input:checked) {
-  background-color: #FFFFFF;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
-  font-weight: 600;
-  color: #0B57D0;
-}
-/* Page headings & tabular numerical typography */
-.page-heading {
-  font-size: 1.625rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: #1F1F1F;
-  margin: 0 0 0.25rem 0;
-}
-.page-subtitle {
-  font-size: 0.94rem;
-  color: #444746;
-  margin: 0 0 1.25rem 0;
-  line-height: 1.5;
-}
-.section-heading {
-  font-size: 1.125rem;
-  font-weight: 600;
-  color: #1F1F1F;
-  margin: 1.5rem 0 0.65rem 0;
-}
-.mono-tabular {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-variant-numeric: tabular-nums;
-}
-.kpi-card {
-  background-color: #F8FAFC;
-  border: 1px solid #DDE3EA;
-  border-radius: 12px;
-  padding: 0.85rem 0.95rem;
-  height: 100%;
-}
-.kpi-label {
-  font-size: 0.76rem;
-  font-weight: 500;
-  color: #5F6368;
-  margin-bottom: 0.35rem;
-}
-.kpi-values {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-variant-numeric: tabular-nums;
-  font-size: 0.88rem;
-  line-height: 1.55;
-  color: #1F1F1F;
-}
-.validation-warn-box {
-  background-color: #FEF7E0;
-  border: 1px solid #FDE293;
-  color: #B06000;
-  border-radius: 12px;
-  padding: 0.6rem 0.85rem;
-  font-size: 0.86rem;
-  line-height: 1.45;
-  margin: 0.35rem 0;
-}
-.pipeline-step {
-  background-color: #F0F4F9;
-  border: 1px solid #DDE3EA;
-  border-radius: 12px;
-  padding: 0.65rem 0.75rem;
-  text-align: center;
-  font-size: 0.84rem;
-  font-weight: 500;
-  color: #1F1F1F;
-}
-.tech-pill {
-  display: inline-block;
-  background-color: #F0F4F9;
-  border: 1px solid #DDE3EA;
-  color: #444746;
-  border-radius: 999px;
-  padding: 0.2rem 0.65rem;
-  font-size: 0.76rem;
-  font-weight: 500;
-  margin: 0 0.35rem 0.35rem 0;
-}
-.st-key-welcome_overview_panel {
-  max-width: 760px;
-  margin: 0 auto 1rem auto;
-}
-.st-key-eval_scope_selector [role="radiogroup"] {
-  background-color: #F0F4F9;
-  border: 1px solid #DDE3EA;
-  border-radius: 999px;
-  padding: 3px 6px;
-  gap: 4px;
-}
-.st-key-eval_scope_selector [role="radiogroup"] label {
-  border-radius: 999px;
-  padding: 0.24rem 0.75rem;
-  margin: 0 !important;
-}
-.st-key-eval_scope_selector [role="radiogroup"] label:has(input:checked) {
-  background-color: #FFFFFF;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
-  font-weight: 600;
-  color: #0B57D0;
-}
-.scope-callout {
-  background-color: #F8FAFC;
-  border: 1px solid #DDE3EA;
-  border-radius: 12px;
-  padding: 0.9rem 1.05rem;
-  font-size: 0.90rem;
-  line-height: 1.55;
-  color: #1F1F1F;
-  margin: 0.45rem 0 0.85rem 0;
-}
-@media (max-width: 900px) {
-  .kpi-card {
-   margin-bottom: 0.6rem;
-  }
-  .pipeline-step {
-   margin-bottom: 0.45rem;
-  }
-  .st-key-eval_scope_selector [role="radiogroup"],
-  .st-key-chat_model_select [role="radiogroup"] {
-   flex-wrap: wrap;
-   border-radius: 16px;
-  }
-}
-</style>
-""".strip()
-    st.markdown(raw_css, unsafe_allow_html=True)
-
-
-# ==========================================
-# SESSION STATE HELPERS
+# SESSION STATE & THEME CALLBACKS
 # ==========================================
 
 def _init_session_state(presets: dict[str, str]) -> None:
@@ -693,8 +186,10 @@ def _init_session_state(presets: dict[str, str]) -> None:
 
     defaults: dict[str, Any] = {
         "nav_page": "New Generation",
+        "ui_theme": "dark",
+        "ui_theme_toggle": "Dark",
+        "ui_reduced_motion": False,
         "prompt_text": default_prompt,
-        "compare_prompt_text": default_prompt,
         "chat_history": [],
         "last_generation": None,
         "last_comparison": None,
@@ -702,7 +197,6 @@ def _init_session_state(presets: dict[str, str]) -> None:
         "model_mode": "LSTM 1.0",
         "model_mode_last": "LSTM 1.0",
         "new_gen_compare_versions": ["LSTM 1.0", "GRU 1.0"],
-        "compare_models_multiselect": ["LSTM 1.0", "GRU 1.0"],
         "gen_length_slider": DEFAULT_GEN_LENGTH,
         "temperature_slider": DEFAULT_TEMPERATURE,
         "top_k_slider": DEFAULT_TOP_K,
@@ -715,6 +209,12 @@ def _init_session_state(presets: dict[str, str]) -> None:
     for key, val in defaults.items():
         if key not in st.session_state:
             st.session_state[key] = val
+
+
+def _sync_theme_from_toggle() -> None:
+    """Keep internal ui_theme token synced with sidebar Dark/Light toggle."""
+    choice = str(st.session_state.get("ui_theme_toggle", "Dark")).strip().lower()
+    st.session_state["ui_theme"] = "light" if choice == "light" else "dark"
 
 
 def _start_new_generation() -> None:
@@ -775,10 +275,10 @@ def _navigate_to(page_name: str) -> None:
 
 
 # ==========================================
-# GLOBAL SIDEBAR SHELL
+# GLOBAL COLLAPSIBLE GLASS SIDEBAR
 # ==========================================
 
-def _short_prompt_label(prompt_text: str, max_len: int = 26) -> str:
+def _short_prompt_label(prompt_text: str, max_len: int = 24) -> str:
     """Create a compact single-line label for sidebar history items."""
     single_line = " ".join(prompt_text.split())
     if len(single_line) <= max_len:
@@ -797,12 +297,18 @@ def _history_model_prefix(turn: dict[str, Any]) -> str:
 
 
 def _render_sidebar() -> str:
-    """Render the Gemini-inspired #F0F4F9 navigation sidebar."""
+    """Render the collapsible Liquid Glass navigation sidebar with Settings & History."""
     active_page = str(st.session_state.get("nav_page", "New Generation"))
 
     with st.sidebar:
-        st.markdown('<div class="sb-brand-primary">SIC</div>', unsafe_allow_html=True)
-        st.markdown('<div class="sb-brand-sub">Neural Text Studio</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="sb-brand-card">'
+            f"<div>{brand_logo_svg()}</div>"
+            '<div><div class="sb-brand-primary">SIC</div>'
+            '<div class="sb-brand-sub">Neural Text Studio</div></div>'
+            "</div>",
+            unsafe_allow_html=True,
+        )
 
         st.button(
             "New generation",
@@ -825,11 +331,10 @@ def _render_sidebar() -> str:
                 width="stretch",
             )
 
+        st.divider()
+        st.markdown('<div class="sb-section-title">Generation History</div>', unsafe_allow_html=True)
         history: list[dict[str, Any]] = st.session_state.get("chat_history", [])
         if history:
-            st.divider()
-            st.markdown('<div class="sb-section-title">Recent</div>', unsafe_allow_html=True)
-            # Show up to 5 most recent turns cleanly.
             recent_indices = list(reversed(range(len(history))))[:5]
             for turn_idx in recent_indices:
                 turn = history[turn_idx]
@@ -858,15 +363,32 @@ def _render_sidebar() -> str:
                         args=(turn_idx,),
                         width="stretch",
                     )
-
-        st.divider()
-        if history:
             st.button(
                 "Clear history",
                 icon=":material/delete_sweep:",
                 key="clear_history_btn",
                 on_click=_clear_history,
                 width="stretch",
+            )
+        else:
+            st.markdown(
+                '<div class="sb-empty-history">No generations yet. Prompt outputs will appear here.</div>',
+                unsafe_allow_html=True,
+            )
+
+        st.divider()
+        with st.expander("Settings", icon=":material/settings:", expanded=False):
+            st.radio(
+                "Theme",
+                options=["Dark", "Light"],
+                horizontal=True,
+                key="ui_theme_toggle",
+                on_change=_sync_theme_from_toggle,
+            )
+            st.checkbox(
+                "Reduce motion",
+                key="ui_reduced_motion",
+                help="Disable ambient background drift and reveal transitions.",
             )
 
         loaded_set: set[str] = st.session_state.get("loaded_models", set())
@@ -879,11 +401,11 @@ def _render_sidebar() -> str:
         st.markdown(
             f'<div class="sb-status-row">'
             f'<span class="sb-status-dot"></span>'
-            f'<span>{status_text}</span>'
-            f"</div>"
-            f'<div class="sb-footer-note">'
-            f"Samsung Innovation Campus<br>Team D Project"
-            f"</div>",
+            f"<span>{html.escape(status_text)}</span>"
+            "</div>"
+            '<div class="sb-footer-note">'
+            "Samsung Innovation Campus<br>Team D Capstone"
+            "</div>",
             unsafe_allow_html=True,
         )
 
@@ -895,7 +417,7 @@ def _render_sidebar() -> str:
 # ==========================================
 
 def _render_model_badge(model_name: str, show_params: bool = False) -> None:
-    """Render consistent LSTM (#0B57D0) or GRU (#0F766E) identity pill."""
+    """Render theme-aware LSTM or GRU identity pill."""
     cls = "model-badge-lstm" if model_name == "LSTM" else "model-badge-gru"
     params = f" · {MODEL_PARAM_COUNTS[model_name]:,} params" if show_params else ""
     st.markdown(
@@ -919,7 +441,7 @@ def _render_new_generation_page(
 
 
 # ==========================================
-# PAGE 2: MODEL COMPARISON
+# PAGE 2: MODEL COMPARISON WORKBENCH
 # ==========================================
 
 def _on_compare_preset_change(presets: dict[str, str]) -> None:
@@ -942,14 +464,19 @@ def _render_model_comparison_page(
 ) -> None:
     """Render Page 2: compare any combination of LSTM 1.0, GRU 1.0, LSTM 2.0, and GRU 2.0."""
     _ = (char_to_id, id_to_char)
-    st.markdown('<h1 class="page-heading">Model Comparison</h1>', unsafe_allow_html=True)
-    st.markdown(
-        '<p class="page-subtitle">'
+    active_theme = get_active_theme()
+    tokens = get_theme_tokens(active_theme)
+
+    render_glass_page_header(
+        "Model Comparison",
         "Compare Original Version 1.0 (Shakespeare) and Enhanced Version 2.0 (Modern & Chat) "
-        "models on identical inputs while keeping each model's vocabulary and context isolated."
-        "</p>",
-        unsafe_allow_html=True,
+        "models on identical inputs while keeping each model's vocabulary and context isolated.",
+        icon_name="git_compare",
+        badge_text="Multi-Version Inference Workbench",
     )
+
+    selected_preview = list(st.session_state.get("compare_models_multiselect", ["LSTM 1.0", "GRU 1.0"]))
+    render_model_cards_grid(MODEL_VERSION_SPECS, active_versions=selected_preview)
 
     with st.container(border=True):
         q1, q2, q3, _ = st.columns([1.2, 1.2, 1.3, 1.5], gap="small")
@@ -982,6 +509,7 @@ def _render_model_comparison_page(
             st.multiselect(
                 "Model Versions to Compare",
                 options=list(ALL_MODEL_VERSIONS),
+                default=["LSTM 1.0", "GRU 1.0"],
                 key="compare_models_multiselect",
                 help="Select 2 to 4 versions (LSTM 1.0, GRU 1.0, LSTM 2.0, GRU 2.0).",
             )
@@ -1010,7 +538,6 @@ def _render_model_comparison_page(
 
         c_left, c_right = st.columns([2.2, 1.3], gap="large")
         comp_status_valid = False
-        comp_err_msg: str | None = None
         with c_left:
             st.selectbox(
                 "Starter Prompt",
@@ -1019,11 +546,13 @@ def _render_model_comparison_page(
                 on_change=_on_compare_preset_change,
                 args=(active_presets,),
             )
+            default_comp_prompt = next(iter(active_presets.values()), "To be, or not to be")
             comp_prompt = st.text_area(
                 "Starting Prompt",
+                value=default_comp_prompt,
                 key="compare_prompt_text",
-                height=105,
-                placeholder="Enter a starting prompt...",
+                height=110,
+                placeholder="Enter a starting prompt to run side-by-side comparison...",
             )
             if len(selected_versions) < 2:
                 st.warning("Select at least two model versions to compare side-by-side.")
@@ -1031,7 +560,6 @@ def _render_model_comparison_page(
                 try:
                     comp_mixed = validate_prompt_per_model_version(comp_prompt, selected_versions)
                     comp_status_valid = comp_mixed.has_any_valid
-                    comp_err_msg = comp_mixed.summary_error_message
                     if not comp_mixed.has_any_valid:
                         st.error(comp_mixed.summary_error_message)
                     elif comp_mixed.skipped_models:
@@ -1049,8 +577,7 @@ def _render_model_comparison_page(
                                 f"(up to {comp_mixed.active_sequence_length} chars)"
                             )
                 except FileNotFoundError as file_err:
-                    comp_err_msg = f"Required vocabulary file is missing: {file_err}"
-                    st.error(comp_err_msg)
+                    st.error(f"Required vocabulary file is missing: {file_err}")
 
         with c_right:
             comp_temp = st.slider(
@@ -1147,7 +674,7 @@ def _render_model_comparison_page(
         skipped_comp = list(comp_data.get("skipped") or [])
 
         if len(ordered_results) >= 1:
-            st.markdown('<h2 class="section-heading">Generated Outputs</h2>', unsafe_allow_html=True)
+            render_section_heading("Generated Outputs", icon_name="sparkles")
             if skipped_comp:
                 skip_lines = "\n".join(f"- {s['reason']}" for s in skipped_comp)
                 st.info(f"**Generated successfully:** {', '.join(ordered_keys)}")
@@ -1156,7 +683,90 @@ def _render_model_comparison_page(
                 st.caption(f"Generated successfully: {', '.join(ordered_keys)}")
             render_generation_grid(ordered_results, key_prefix="comp_page", show_params=True)
 
-            st.markdown('<h2 class="section-heading">Comparison Statistics</h2>', unsafe_allow_html=True)
+            # Live comparison KPI strip computed strictly from actual outputs.
+            fastest = max(ordered_results, key=lambda r: r.chars_per_second)
+            highest_ttr = max(ordered_results, key=lambda r: float(r.metrics["type_token_ratio"]))
+            lowest_rep = min(ordered_results, key=lambda r: float(r.metrics["repetition_rate_3gram"]))
+            c_k1, c_k2, c_k3 = st.columns(3, gap="medium")
+            with c_k1:
+                st.markdown(
+                    '<div class="kpi-card">'
+                    '<div class="kpi-label">Fastest CPU Throughput</div>'
+                    f'<div class="kpi-values">{html.escape(fastest.model_version or fastest.model_name)}<br>'
+                    f'<span style="color:{tokens["accent_cyan_text"]};">{fastest.chars_per_second:.1f} chars/s</span>'
+                    "</div></div>",
+                    unsafe_allow_html=True,
+                )
+            with c_k2:
+                st.markdown(
+                    '<div class="kpi-card">'
+                    '<div class="kpi-label">Highest Word Diversity (TTR)</div>'
+                    f'<div class="kpi-values">{html.escape(highest_ttr.model_version or highest_ttr.model_name)}<br>'
+                    f'<span style="color:{tokens["accent_blue_text"]};">{float(highest_ttr.metrics["type_token_ratio"]):.4f}</span>'
+                    "</div></div>",
+                    unsafe_allow_html=True,
+                )
+            with c_k3:
+                st.markdown(
+                    '<div class="kpi-card">'
+                    '<div class="kpi-label">Lowest 3-Gram Repetition</div>'
+                    f'<div class="kpi-values">{html.escape(lowest_rep.model_version or lowest_rep.model_name)}<br>'
+                    f'<span style="color:{tokens["accent_violet_text"]};">{float(lowest_rep.metrics["repetition_rate_3gram"]):.4f}</span>'
+                    "</div></div>",
+                    unsafe_allow_html=True,
+                )
+
+            render_section_heading("Comparison Statistics", icon_name="bar_chart_3")
+            live_chart_rows = [
+                {
+                    "Model": r.model_version or r.model_name,
+                    "Speed (chars/s)": round(r.chars_per_second, 2),
+                    "Word Diversity (TTR)": round(float(r.metrics["type_token_ratio"]), 4),
+                    "3-Gram Rep Rate": round(float(r.metrics["repetition_rate_3gram"]), 4),
+                }
+                for r in ordered_results
+            ]
+            live_df = pd.DataFrame(live_chart_rows)
+            ver_colors = {
+                "LSTM 1.0": tokens["lstm_color"],
+                "GRU 1.0": tokens["gru_color"],
+                "LSTM 2.0": tokens["accent_violet_text"],
+                "GRU 2.0": tokens["accent_cyan_text"],
+            }
+            live_scale = alt.Scale(
+                domain=live_df["Model"].tolist(),
+                range=[ver_colors.get(m, tokens["accent_blue"]) for m in live_df["Model"].tolist()],
+            )
+            ch_l, ch_r = st.columns(2, gap="large")
+            with ch_l:
+                speed_bar = style_altair_chart(
+                    alt.Chart(live_df)
+                    .mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6)
+                    .encode(
+                        x=alt.X("Model:N", sort=None, title="Model Version"),
+                        y=alt.Y("Speed (chars/s):Q", title="Throughput (chars/s)"),
+                        color=alt.Color("Model:N", scale=live_scale, legend=None),
+                        tooltip=["Model", "Speed (chars/s)"],
+                    )
+                    .properties(height=230, title="Run Speed (chars/s)"),
+                    theme=active_theme,
+                )
+                st.altair_chart(speed_bar, width="stretch")
+            with ch_r:
+                div_bar = style_altair_chart(
+                    alt.Chart(live_df)
+                    .mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6)
+                    .encode(
+                        x=alt.X("Model:N", sort=None, title="Model Version"),
+                        y=alt.Y("Word Diversity (TTR):Q", scale=alt.Scale(domain=[0, 1.05]), title="Word Diversity (TTR)"),
+                        color=alt.Color("Model:N", scale=live_scale, legend=None),
+                        tooltip=["Model", "Word Diversity (TTR)", "3-Gram Rep Rate"],
+                    )
+                    .properties(height=230, title="Output Lexical Diversity (TTR)"),
+                    theme=active_theme,
+                )
+                st.altair_chart(div_bar, width="stretch")
+
             metric_rows: list[dict[str, str]] = []
             row_specs = [
                 ("Generation", lambda r, s: f"Version {s.generation}" if s else r.model_variant),
@@ -1253,49 +863,16 @@ def _render_model_comparison_page(
 # PAGE 3: EVALUATION & ANALYTICS
 # ==========================================
 
-def _style_altair_chart(chart: alt.Chart) -> alt.Chart:
-    """Apply consistent Gemini light-mode presentation styling to Altair charts."""
-    return (
-        chart.configure_view(strokeWidth=0, fill="#FFFFFF")
-        .configure_axis(
-            gridColor="#E8EDF2",
-            domainColor="#DDE3EA",
-            tickColor="#DDE3EA",
-            labelColor="#444746",
-            titleColor="#1F1F1F",
-            labelFont="Inter, sans-serif",
-            titleFont="Inter, sans-serif",
-            labelFontSize=11,
-            titleFontSize=12,
-        )
-        .configure_legend(
-            orient="bottom",
-            labelColor="#444746",
-            titleColor="#1F1F1F",
-            labelFont="Inter, sans-serif",
-            titleFont="Inter, sans-serif",
-            labelFontSize=11,
-        )
-        .configure_title(
-            font="Inter, sans-serif",
-            fontSize=14,
-            fontWeight=600,
-            color="#1F1F1F",
-            anchor="start",
-        )
-    )
-
-
-def _render_kpi_card(col: Any, label: str, lstm_val: str, gru_val: str) -> None:
-    """Render a compact dual-model KPI box using consistent LSTM blue & GRU teal."""
+def _render_kpi_card(col: Any, label: str, lstm_val: str, gru_val: str, tokens: dict[str, str]) -> None:
+    """Render a compact dual-model Liquid Glass KPI box."""
     with col:
         st.markdown(
-            f'<div class="kpi-card">'
+            '<div class="kpi-card">'
             f'<div class="kpi-label">{html.escape(label)}</div>'
-            f'<div class="kpi-values">'
-            f'<span style="color:{LSTM_COLOR}; font-weight:600;">LSTM</span> {html.escape(lstm_val)}<br>'
-            f'<span style="color:{GRU_COLOR}; font-weight:600;">GRU</span> &nbsp;{html.escape(gru_val)}'
-            f"</div></div>",
+            '<div class="kpi-values">'
+            f'<span style="color:{tokens["lstm_color"]}; font-weight:600;">LSTM</span> {html.escape(lstm_val)}<br>'
+            f'<span style="color:{tokens["gru_color"]}; font-weight:600;">GRU</span> &nbsp;{html.escape(gru_val)}'
+            "</div></div>",
             unsafe_allow_html=True,
         )
 
@@ -1314,6 +891,8 @@ def _render_png_grid(graphs: list[dict[str, Any]]) -> None:
 def _render_tab_training_convergence(
     histories: dict[str, dict[str, Any]],
     graph_map: dict[str, dict[str, Any]],
+    active_theme: str,
+    tokens: dict[str, str],
 ) -> None:
     """Tab 1: Training & validation loss/accuracy curves + 4 training PNGs."""
     loss_rows: list[dict[str, Any]] = []
@@ -1334,12 +913,12 @@ def _render_tab_training_convergence(
 
     conv_scale = alt.Scale(
         domain=["LSTM Train", "LSTM Validation", "GRU Train", "GRU Validation"],
-        range=[LSTM_COLOR, "#669DF6", GRU_COLOR, "#5BB5AD"],
+        range=[tokens["lstm_color"], tokens["accent_violet_text"], tokens["gru_color"], "#2DD4BF"],
     )
 
     c_loss, c_acc = st.columns(2, gap="large")
     with c_loss:
-        loss_chart = _style_altair_chart(
+        loss_chart = style_altair_chart(
             alt.Chart(pd.DataFrame(loss_rows))
             .mark_line(point=True)
             .encode(
@@ -1353,13 +932,14 @@ def _render_tab_training_convergence(
                 ),
                 tooltip=["Epoch", "Series", alt.Tooltip("Loss:Q", format=".4f")],
             )
-            .properties(height=300, title="Training vs Validation Loss")
+            .properties(height=300, title="Training vs Validation Loss"),
+            theme=active_theme,
         )
         st.altair_chart(loss_chart, width="stretch")
         st.caption("Best validation loss occurred at Epoch 2 (LSTM: 1.5376) and Epoch 1 (GRU: 1.5455).")
 
     with c_acc:
-        acc_chart = _style_altair_chart(
+        acc_chart = style_altair_chart(
             alt.Chart(pd.DataFrame(acc_rows))
             .mark_line(point=True)
             .encode(
@@ -1373,7 +953,8 @@ def _render_tab_training_convergence(
                 ),
                 tooltip=["Epoch", "Series", alt.Tooltip("Accuracy:Q", format=".4f")],
             )
-            .properties(height=300, title="Training vs Validation Accuracy")
+            .properties(height=300, title="Training vs Validation Accuracy"),
+            theme=active_theme,
         )
         st.altair_chart(acc_chart, width="stretch")
         st.caption("Both networks plateaued around 0.550–0.553 validation accuracy under early stopping.")
@@ -1388,6 +969,7 @@ def _render_tab_model_comparison(
     graph_map: dict[str, dict[str, Any]],
 ) -> None:
     """Tab 2: Official comparison table + 5 test/parameter/size PNGs."""
+    _ = comp_metrics
     st.dataframe(comp_df, hide_index=True, width="stretch")
     st.caption(
         "Training time is reported as Unavailable because wall-clock training duration was not "
@@ -1401,6 +983,8 @@ def _render_tab_model_comparison(
 def _render_tab_diversity_sampling(
     generation_analysis: dict[str, Any],
     graph_map: dict[str, dict[str, Any]],
+    active_theme: str,
+    tokens: dict[str, str],
 ) -> None:
     """Tab 3: Interactive temperature diversity charts, sample explorer, and diversity PNG."""
     summary = generation_analysis.get("summary_by_temperature", {})
@@ -1420,13 +1004,13 @@ def _render_tab_diversity_sampling(
                 }
             )
     summary_df = pd.DataFrame(rows)
-    model_scale = alt.Scale(domain=["LSTM", "GRU"], range=[LSTM_COLOR, GRU_COLOR])
+    model_scale = alt.Scale(domain=["LSTM", "GRU"], range=[tokens["lstm_color"], tokens["gru_color"]])
 
     c_ttr, c_rep = st.columns(2, gap="large")
     with c_ttr:
-        ttr_chart = _style_altair_chart(
+        ttr_chart = style_altair_chart(
             alt.Chart(summary_df)
-            .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
+            .mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5)
             .encode(
                 x=alt.X("Temperature:N", title="Sampling Temperature"),
                 y=alt.Y("Word Diversity (TTR):Q", scale=alt.Scale(domain=[0, 1])),
@@ -1434,15 +1018,16 @@ def _render_tab_diversity_sampling(
                 xOffset="Model:N",
                 tooltip=["Temperature", "Model", "Word Diversity (TTR)", "Known Word Ratio"],
             )
-            .properties(height=280, title="Word Diversity (TTR) vs Temperature")
+            .properties(height=280, title="Word Diversity (TTR) vs Temperature"),
+            theme=active_theme,
         )
         st.altair_chart(ttr_chart, width="stretch")
         st.caption("Higher temperature increases unique-word ratio while reducing corpus word overlap.")
 
     with c_rep:
-        rep_chart = _style_altair_chart(
+        rep_chart = style_altair_chart(
             alt.Chart(summary_df)
-            .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
+            .mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5)
             .encode(
                 x=alt.X("Temperature:N", title="Sampling Temperature"),
                 y=alt.Y("3-Gram Rep Rate:Q"),
@@ -1450,7 +1035,8 @@ def _render_tab_diversity_sampling(
                 xOffset="Model:N",
                 tooltip=["Temperature", "Model", "3-Gram Rep Rate", "Unique Chars"],
             )
-            .properties(height=280, title="3-Gram Repetition Rate vs Temperature")
+            .properties(height=280, title="3-Gram Repetition Rate vs Temperature"),
+            theme=active_theme,
         )
         st.altair_chart(rep_chart, width="stretch")
         st.caption("Repeated 3-character sequences drop sharply from T=0.5 to T=1.0 and T=1.5.")
@@ -1508,7 +1094,7 @@ def _render_tab_diagnostics_and_all(
     )
     st.dataframe(diag_df, hide_index=True, width="stretch")
 
-    st.markdown('<h3 class="section-heading">All 11 Evaluation Graphs</h3>', unsafe_allow_html=True)
+    render_section_heading("All 11 Evaluation Graphs", icon_name="bar_chart_3", level=3)
     _render_png_grid(graphs)
 
 
@@ -1517,23 +1103,27 @@ def _render_stage4_kpi_card(
     title: str,
     lines: list[tuple[str, str, str]],
 ) -> None:
-    """Render a compact 4-version Stage 4 KPI card with consistent LSTM/GRU colors."""
+    """Render a compact 4-version Stage 4 KPI glass card with consistent colors."""
     rows_html = "".join(
         f'<div><span style="color:{color}; font-weight:600;">{html.escape(label)}</span> '
-        f'<span>{html.escape(val)}</span></div>'
+        f"<span>{html.escape(val)}</span></div>"
         for label, color, val in lines
     )
     with col:
         st.markdown(
-            f'<div class="kpi-card">'
+            '<div class="kpi-card">'
             f'<div class="kpi-label">{html.escape(title)}</div>'
             f'<div class="kpi-values">{rows_html}</div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
 
 
-def _render_stage4_evaluation_section(stage4_bundle: dict[str, Any]) -> None:
+def _render_stage4_evaluation_section(
+    stage4_bundle: dict[str, Any],
+    active_theme: str,
+    tokens: dict[str, str],
+) -> None:
     """Render the comprehensive Stage 4 four-model benchmark dashboard."""
     summary = stage4_bundle["summary"]
     models_data = summary["models"]
@@ -1541,10 +1131,10 @@ def _render_stage4_evaluation_section(stage4_bundle: dict[str, Any]) -> None:
     gen_quality = summary.get("generation_quality", {})
     versions = ["LSTM 1.0", "GRU 1.0", "LSTM 2.0", "GRU 2.0"]
     version_colors = {
-        "LSTM 1.0": LSTM_COLOR,
-        "GRU 1.0": GRU_COLOR,
-        "LSTM 2.0": "#4285F4",
-        "GRU 2.0": "#26A69A",
+        "LSTM 1.0": tokens["lstm_color"],
+        "GRU 1.0": tokens["gru_color"],
+        "LSTM 2.0": tokens["accent_violet_text"],
+        "GRU 2.0": "#38BDF8" if active_theme == "dark" else "#0284C7",
     }
     version_scale = alt.Scale(
         domain=versions,
@@ -1564,7 +1154,7 @@ def _render_stage4_evaluation_section(stage4_bundle: dict[str, Any]) -> None:
         k1,
         "Native Held-Out Loss / PPL",
         [
-            (v, version_colors[v], f"{models_data[v]['native_test']['test_loss']:.4f} ({models_data[v]['native_test']['perplexity']:.2f})")
+            (v, version_colors[v], f"{models_data[v]['native_test']['test_loss']:.4f} · {models_data[v]['native_test']['perplexity']:.2f}")
             for v in versions
         ],
     )
@@ -1572,7 +1162,7 @@ def _render_stage4_evaluation_section(stage4_bundle: dict[str, Any]) -> None:
         k2,
         f"Common 0..64 Acc ({common_meta.get('common_leak_free_count', 0):,})",
         [
-            (v, version_colors[v], f"{models_data[v]['common_eval']['final_step_accuracy']*100:.2f}% (L {models_data[v]['common_eval']['final_step_loss']:.3f})")
+            (v, version_colors[v], f"{models_data[v]['common_eval']['final_step_accuracy']*100:.2f}% · L {models_data[v]['common_eval']['final_step_loss']:.2f}")
             for v in versions
         ],
     )
@@ -1580,7 +1170,7 @@ def _render_stage4_evaluation_section(stage4_bundle: dict[str, Any]) -> None:
         k3,
         "Parameters & Size (.keras)",
         [
-            (v, version_colors[v], f"{models_data[v]['metadata']['total_parameters']:,} ({models_data[v]['metadata']['model_file_size_mb']:.3f} MB)")
+            (v, version_colors[v], f"{models_data[v]['metadata']['total_parameters']:,} · {models_data[v]['metadata']['model_file_size_mb']:.2f}MB")
             for v in versions
         ],
     )
@@ -1588,7 +1178,7 @@ def _render_stage4_evaluation_section(stage4_bundle: dict[str, Any]) -> None:
         k4,
         "Warmed CPU Speed / Step",
         [
-            (v, version_colors[v], f"{models_data[v]['latency']['generation_chars_per_sec']:.1f} c/s ({models_data[v]['latency']['single_step_mean_ms']:.2f} ms)")
+            (v, version_colors[v], f"{models_data[v]['latency']['generation_chars_per_sec']:.1f}/s · {models_data[v]['latency']['single_step_mean_ms']:.2f}ms")
             for v in versions
         ],
     )
@@ -1651,7 +1241,7 @@ def _render_stage4_evaluation_section(stage4_bundle: dict[str, Any]) -> None:
         )
     df = pd.DataFrame(rows)
 
-    st.markdown('<h2 class="section-heading">Four-Model Performance Comparison</h2>', unsafe_allow_html=True)
+    render_section_heading("Four-Model Performance Comparison", icon_name="bar_chart_3")
     display_cols = [
         "Model",
         "Vocab",
@@ -1671,62 +1261,66 @@ def _render_stage4_evaluation_section(stage4_bundle: dict[str, Any]) -> None:
 
     c1, c2 = st.columns(2, gap="large")
     with c1:
-        loss_chart = _style_altair_chart(
+        loss_chart = style_altair_chart(
             alt.Chart(df)
-            .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
+            .mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5)
             .encode(
                 x=alt.X("Model:N", sort=versions, title="Model Version"),
                 y=alt.Y("Native Test Loss:Q", title="Native Held-Out Loss (nats)"),
                 color=alt.Color("Model:N", scale=version_scale, legend=None),
                 tooltip=["Model", "Native Test Loss", "Native PPL", "Native Acc"],
             )
-            .properties(height=275, title="Native Held-Out Loss (Separate Datasets)")
+            .properties(height=275, title="Native Held-Out Loss (Separate Datasets)"),
+            theme=active_theme,
         )
         st.altair_chart(loss_chart, width="stretch")
         st.caption("Within 1.0: GRU (1.7826) < LSTM (1.8347). Within 2.0: LSTM (1.5583) < GRU (1.5798).")
 
     with c2:
-        com_chart = _style_altair_chart(
+        com_chart = style_altair_chart(
             alt.Chart(df)
-            .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
+            .mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5)
             .encode(
                 x=alt.X("Model:N", sort=versions, title="Model Version"),
                 y=alt.Y("Common 100-Pos Loss:Q", title="Common Leak-Free Loss (nats)"),
                 color=alt.Color("Model:N", scale=version_scale, legend=None),
                 tooltip=["Model", "Common 100-Pos Loss", "Common Final Acc", "Common Final PPL"],
             )
-            .properties(height=275, title=f"Common Leak-Free 0..64 Loss ({common_meta.get('common_leak_free_count', 0):,} Seqs)")
+            .properties(height=275, title=f"Common Leak-Free 0..64 Loss ({common_meta.get('common_leak_free_count', 0):,} Seqs)"),
+            theme=active_theme,
         )
         st.altair_chart(com_chart, width="stretch")
         st.caption("Identical shared-vocab targets (1.0 uses 100-char suffix; 2.0 uses full 160-char context).")
 
     c3, c4 = st.columns(2, gap="large")
     with c3:
-        size_chart = _style_altair_chart(
+        size_chart = style_altair_chart(
             alt.Chart(df)
-            .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
+            .mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5)
             .encode(
                 x=alt.X("Model:N", sort=versions, title="Model Version"),
                 y=alt.Y("Size (MB):Q", title="Checkpoint File Size (MB)"),
                 color=alt.Color("Model:N", scale=version_scale, legend=None),
                 tooltip=["Model", "Parameters", "Size (MB)"],
             )
-            .properties(height=255, title="Checkpoint Footprint & Trainable Parameters")
+            .properties(height=255, title="Checkpoint Footprint & Trainable Parameters"),
+            theme=active_theme,
         )
         st.altair_chart(size_chart, width="stretch")
         st.caption("GRU reduces weight count & file size within both 1.0 (21.9%) and 2.0 (20.8%) generations.")
 
     with c4:
-        speed_chart = _style_altair_chart(
+        speed_chart = style_altair_chart(
             alt.Chart(df)
-            .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
+            .mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5)
             .encode(
                 x=alt.X("Model:N", sort=versions, title="Model Version"),
-                y=alt.Y("Gen Speed (chars/s):Q", title="Characters / Second (CPU, Higher Faster)"),
+                y=alt.Y("Gen Speed (chars/s):Q", title="Throughput (chars/s)"),
                 color=alt.Color("Model:N", scale=version_scale, legend=None),
                 tooltip=["Model", "Gen Speed (chars/s)", "Step Latency (ms)"],
             )
-            .properties(height=255, title="Warmed @tf.function Autoregressive Speed (CPU)")
+            .properties(height=255, title="Warmed @tf.function Autoregressive Speed (CPU)"),
+            theme=active_theme,
         )
         st.altair_chart(speed_chart, width="stretch")
         st.caption("Version 1.0 runs 100 timesteps/char; Version 2.0 runs 160 timesteps/char (+60% depth).")
@@ -1734,7 +1328,7 @@ def _render_stage4_evaluation_section(stage4_bundle: dict[str, Any]) -> None:
     sweep = gen_quality.get("temperature_sweep_shared_prompts", {})
     raw_v2 = gen_quality.get("v2_unpenalized_ablation_t0_8", {})
     if sweep:
-        st.markdown('<h2 class="section-heading">Generation Diversity Across All Four Versions</h2>', unsafe_allow_html=True)
+        render_section_heading("Generation Diversity Across All Four Versions", icon_name="sliders")
         div_rows: list[dict[str, Any]] = []
         for temp_key, per_ver in sweep.items():
             for ver in versions:
@@ -1752,9 +1346,9 @@ def _render_stage4_evaluation_section(stage4_bundle: dict[str, Any]) -> None:
         div_df = pd.DataFrame(div_rows)
         d1, d2 = st.columns(2, gap="large")
         with d1:
-            ttr_chart = _style_altair_chart(
+            ttr_chart = style_altair_chart(
                 alt.Chart(div_df)
-                .mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3)
+                .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
                 .encode(
                     x=alt.X("Temperature:N", title="Sampling Temperature"),
                     y=alt.Y("Word Diversity (TTR):Q", scale=alt.Scale(domain=[0, 1.05])),
@@ -1762,21 +1356,23 @@ def _render_stage4_evaluation_section(stage4_bundle: dict[str, Any]) -> None:
                     xOffset=alt.XOffset("Model:N", sort=versions),
                     tooltip=["Temperature", "Model", "Word Diversity (TTR)", "Unique Chars"],
                 )
-                .properties(height=270, title="Shared-Prompt Word Diversity (Higher = Diverse)")
+                .properties(height=270, title="Shared-Prompt Word Diversity (Higher = Diverse)"),
+                theme=active_theme,
             )
             st.altair_chart(ttr_chart, width="stretch")
         with d2:
-            rep_chart = _style_altair_chart(
+            rep_chart = style_altair_chart(
                 alt.Chart(div_df)
-                .mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3)
+                .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
                 .encode(
                     x=alt.X("Temperature:N", title="Sampling Temperature"),
-                    y=alt.Y("3-Gram Rep Rate:Q", title="Repeated 3-Gram Fraction (Lower = Less Loop)"),
+                    y=alt.Y("3-Gram Rep Rate:Q", title="3-Gram Repetition Rate"),
                     color=alt.Color("Model:N", scale=version_scale, title=""),
                     xOffset=alt.XOffset("Model:N", sort=versions),
                     tooltip=["Temperature", "Model", "3-Gram Rep Rate"],
                 )
-                .properties(height=270, title="Character 3-Gram Repetition Rate vs Temperature")
+                .properties(height=270, title="Character 3-Gram Repetition Rate vs Temperature"),
+                theme=active_theme,
             )
             st.altair_chart(rep_chart, width="stretch")
 
@@ -1812,10 +1408,12 @@ def _render_stage4_evaluation_section(stage4_bundle: dict[str, Any]) -> None:
                     item = chosen_case["outputs"][v_lbl]
                     met = item["metrics"]
                     with col:
-                        st.markdown(f"**{v_lbl}** · `{item['chars_per_second']:.1f} c/s` · TTR `{met['type_token_ratio']:.3f}` · Rep `{met['repetition_rate_3gram']:.3f}`")
+                        st.markdown(
+                            f"**{v_lbl}** · `{item['chars_per_second']:.1f} c/s` · TTR `{met['type_token_ratio']:.3f}` · Rep `{met['repetition_rate_3gram']:.3f}`"
+                        )
                         st.code(item["full_text"], language=None, wrap_lines=True)
 
-    st.markdown('<h2 class="section-heading">Evaluation Methodology & Limitations</h2>', unsafe_allow_html=True)
+    render_section_heading("Evaluation Methodology & Limitations", icon_name="shield_check")
     m_left, m_right = st.columns(2, gap="large")
     with m_left:
         st.markdown(
@@ -1834,7 +1432,7 @@ def _render_stage4_evaluation_section(stage4_bundle: dict[str, Any]) -> None:
 
     stage4_graphs = stage4_bundle.get("graphs", [])
     if stage4_graphs:
-        st.markdown('<h2 class="section-heading">Stage 4 Evaluation Visuals</h2>', unsafe_allow_html=True)
+        render_section_heading("Stage 4 Evaluation Visuals", icon_name="bar_chart_3")
         _render_png_grid(stage4_graphs)
 
     report_texts = cached_load_stage4_report_texts()
@@ -1862,12 +1460,14 @@ def _render_stage4_evaluation_section(stage4_bundle: dict[str, Any]) -> None:
 
 def _render_evaluation_page() -> None:
     """Render Page 3: defaults to Stage 4 4-Model Benchmark with Baseline 1.0 switch."""
-    st.markdown('<h1 class="page-heading">Evaluation & Analytics</h1>', unsafe_allow_html=True)
-    st.markdown(
-        '<p class="page-subtitle">'
-        "Compare all four trained model versions (LSTM/GRU 1.0 & 2.0) or inspect the Version 1.0 baseline study."
-        "</p>",
-        unsafe_allow_html=True,
+    active_theme = get_active_theme()
+    tokens = get_theme_tokens(active_theme)
+
+    render_glass_page_header(
+        "Evaluation & Analytics",
+        "Compare all four trained model versions (LSTM/GRU 1.0 & 2.0) or inspect the Version 1.0 baseline study.",
+        icon_name="bar_chart_3",
+        badge_text="Controlled Metrics & Training Visuals",
     )
 
     stage4_bundle: dict[str, Any] | None = None
@@ -1890,7 +1490,7 @@ def _render_evaluation_page() -> None:
         if stage4_bundle is None:
             st.error("Stage 4 evaluation deliverables were not found in results_stage4/. Run `python -m src.stage4_evaluation` first.")
             return
-        _render_stage4_evaluation_section(stage4_bundle)
+        _render_stage4_evaluation_section(stage4_bundle, active_theme=active_theme, tokens=tokens)
         return
 
     if stage4_bundle is not None:
@@ -1946,14 +1546,15 @@ def _render_evaluation_page() -> None:
     meta = comp_metrics.get("evaluation_metadata", {})
 
     k1, k2, k3, k4 = st.columns(4, gap="medium")
-    _render_kpi_card(k1, "Test Loss (lower better)", f"{lstm_m['test_loss']:.4f}", f"{gru_m['test_loss']:.4f}")
-    _render_kpi_card(k2, "Test Accuracy", f"{lstm_m['test_accuracy']:.4f}", f"{gru_m['test_accuracy']:.4f}")
-    _render_kpi_card(k3, "Perplexity (exp loss)", f"{lstm_m['perplexity']:.4f}", f"{gru_m['perplexity']:.4f}")
+    _render_kpi_card(k1, "Test Loss (lower better)", f"{lstm_m['test_loss']:.4f}", f"{gru_m['test_loss']:.4f}", tokens)
+    _render_kpi_card(k2, "Test Accuracy", f"{lstm_m['test_accuracy']:.4f}", f"{gru_m['test_accuracy']:.4f}", tokens)
+    _render_kpi_card(k3, "Perplexity (exp loss)", f"{lstm_m['perplexity']:.4f}", f"{gru_m['perplexity']:.4f}", tokens)
     _render_kpi_card(
         k4,
         "Parameters & Size",
         f"{lstm_m['total_parameters']:,} ({lstm_m['model_file_size_mb']:.3f} MB)",
         f"{gru_m['total_parameters']:,} ({gru_m['model_file_size_mb']:.3f} MB)",
+        tokens,
     )
 
     st.info(
@@ -1973,17 +1574,17 @@ def _render_evaluation_page() -> None:
         ]
     )
     with tab_conv:
-        _render_tab_training_convergence(histories, graph_map)
+        _render_tab_training_convergence(histories, graph_map, active_theme=active_theme, tokens=tokens)
     with tab_comp:
         _render_tab_model_comparison(comp_df, comp_metrics, graph_map)
     with tab_div:
-        _render_tab_diversity_sampling(gen_analysis, graph_map)
+        _render_tab_diversity_sampling(gen_analysis, graph_map, active_theme=active_theme, tokens=tokens)
     with tab_all:
         _render_tab_diagnostics_and_all(comp_metrics, graphs, graph_map)
 
 
 # ==========================================
-# PAGE 4: ABOUT PROJECT
+# PAGE 4: MODEL INFO & ABOUT PROJECT
 # ==========================================
 
 def _default_team_df() -> pd.DataFrame:
@@ -2034,7 +1635,7 @@ def _reset_team_placeholders() -> None:
 
 
 def _render_about_page() -> None:
-    """Render Page 4: complete Samsung Innovation Campus capstone dossier & references."""
+    """Render Page 4: Model Information & Samsung Innovation Campus capstone dossier."""
     if "about_team_rows" not in st.session_state:
         st.session_state["about_team_rows"] = _default_team_df()
     if "about_institution_note" not in st.session_state:
@@ -2053,14 +1654,13 @@ def _render_about_page() -> None:
 
     with st.container():
         st.markdown('<div class="narrow-column">', unsafe_allow_html=True)
-        st.markdown('<h1 class="page-heading">About SIC — Neural Text Studio</h1>', unsafe_allow_html=True)
-        st.markdown(
-            '<p class="page-subtitle">'
+        render_glass_page_header(
+            "About SIC — Neural Text Studio",
             "<strong>Character-Level Neural Text Generation using LSTM and GRU</strong> — "
             "Samsung Innovation Campus (SIC) Team D Capstone Project comparing recurrent architectures "
-            "across Shakespearean (Version 1.0) and multi-domain English/dialogue (Version 2.0) corpora."
-            "</p>",
-            unsafe_allow_html=True,
+            "across Shakespearean (Version 1.0) and multi-domain English/dialogue (Version 2.0) corpora.",
+            icon_name="book_open",
+            badge_text="Model Information & Capstone Dossier",
         )
 
         labels = [
@@ -2079,7 +1679,7 @@ def _render_about_page() -> None:
             unsafe_allow_html=True,
         )
 
-        st.markdown('<h2 class="section-heading">Project Overview & Training Pipeline</h2>', unsafe_allow_html=True)
+        render_section_heading("Project Overview & Training Pipeline", icon_name="layers")
         st.markdown(
             "This project models text at the **individual character level** using autoregressive next-character "
             "prediction (`SparseCategoricalCrossentropy(from_logits=True)`). Every input sequence predicts shifted "
@@ -2106,7 +1706,9 @@ def _render_about_page() -> None:
             with col:
                 st.markdown(f'<div class="pipeline-step">{step_name}</div>', unsafe_allow_html=True)
 
-        st.markdown('<h2 class="section-heading">Model Versions & Architecture Comparison</h2>', unsafe_allow_html=True)
+        render_section_heading("Model Versions & Architecture Comparison", icon_name="cpu")
+        render_model_cards_grid(MODEL_VERSION_SPECS, active_versions=list(ALL_MODEL_VERSIONS))
+
         model_rows: list[dict[str, str]] = []
         for ver_label in ALL_MODEL_VERSIONS:
             spec = MODEL_VERSION_SPECS[ver_label]
@@ -2130,20 +1732,26 @@ def _render_about_page() -> None:
         c_v1, c_v2 = st.columns(2, gap="large")
         with c_v1:
             st.markdown(
-                "**Version 1.0 Architecture (Original)**\n"
-                "- `Input((100,), int32)` -> `Embedding(65, 128)`\n"
-                "- `LSTM(128)` (`148,289` params · `1.726 MB`) vs `GRU(128)` (`115,777` params · `1.354 MB`)\n"
-                "- `Dense(65)` logits · local training, early stopping"
+                '<div class="scope-callout">'
+                "<strong>Version 1.0 Architecture (Original)</strong><br>"
+                "• <code>Input((100,), int32)</code> -> <code>Embedding(65, 128)</code><br>"
+                "• <code>LSTM(128)</code> (<code>148,289</code> params · <code>1.726 MB</code>) vs <code>GRU(128)</code> (<code>115,777</code> params · <code>1.354 MB</code>)<br>"
+                "• <code>Dense(65)</code> logits · local training, early stopping"
+                "</div>",
+                unsafe_allow_html=True,
             )
         with c_v2:
             st.markdown(
-                "**Version 2.0 Architecture (Enhanced Continued Training)**\n"
-                "- `Input((160,), int32)` -> `Embedding(96, 128)` (`0..64` warm-started)\n"
-                "- `LSTM(128)` (`156,256` params · `1.818 MB`) vs `GRU(128)` (`123,744` params · `1.445 MB`)\n"
-                "- `Dense(96)` logits · Colab Tesla T4 GPU (`Adam(3e-4)`), Top-K & repetition controls"
+                '<div class="scope-callout">'
+                "<strong>Version 2.0 Architecture (Enhanced Continued Training)</strong><br>"
+                "• <code>Input((160,), int32)</code> -> <code>Embedding(96, 128)</code> (<code>0..64</code> warm-started)<br>"
+                "• <code>LSTM(128)</code> (<code>156,256</code> params · <code>1.818 MB</code>) vs <code>GRU(128)</code> (<code>123,744</code> params · <code>1.445 MB</code>)<br>"
+                "• <code>Dense(96)</code> logits · Colab Tesla T4 GPU (<code>Adam(3e-4)</code>), Top-K & repetition controls"
+                "</div>",
+                unsafe_allow_html=True,
             )
 
-        st.markdown('<h2 class="section-heading">Dataset Sources & Licenses</h2>', unsafe_allow_html=True)
+        render_section_heading("Dataset Sources & Licenses", icon_name="book_open")
         ds_rows: list[dict[str, str]] = [
             {
                 "Dataset Source": v1_ds["dataset_id"],
@@ -2180,7 +1788,7 @@ def _render_about_page() -> None:
                 f"{sp['val']['num_sequences']:,} val, {sp['test']['num_sequences']:,} test sequences."
             )
 
-        st.markdown('<h2 class="section-heading">Team Contributions (Samsung Innovation Campus · Team D)</h2>', unsafe_allow_html=True)
+        render_section_heading("Team Contributions (Samsung Innovation Campus · Team D)", icon_name="sparkles")
         st.caption(
             "Baseline Version 1.0 roles reflect committed project records (`README.md` / `docs/meeting_notes.md`). "
             "Cells marked with `[Editable placeholder: ...]` can be updated directly below for presentation without "
@@ -2206,7 +1814,7 @@ def _render_about_page() -> None:
             on_click=_reset_team_placeholders,
         )
 
-        st.markdown('<h2 class="section-heading">Model Limitations & Scope</h2>', unsafe_allow_html=True)
+        render_section_heading("Model Limitations & Scope", icon_name="shield_check")
         lim1, lim2 = st.columns(2, gap="large")
         with lim1:
             st.markdown(
@@ -2223,7 +1831,7 @@ def _render_about_page() -> None:
                 "- **Automated Text Metrics:** Higher TTR can reflect noisy invented words at high temperatures."
             )
 
-        st.markdown('<h2 class="section-heading">GitHub Repository & Reproducibility</h2>', unsafe_allow_html=True)
+        render_section_heading("GitHub Repository & Reproducibility", icon_name="terminal")
         st.markdown(
             f"- **GitHub Repository:** [{PROJECT_GITHUB_URL}]({PROJECT_GITHUB_URL})\n"
             "- **Run Streamlit App Locally:** `streamlit run app/app.py`\n"
@@ -2245,19 +1853,23 @@ def _render_about_page() -> None:
 
 def main() -> None:
     """Run SIC — Neural Text Studio."""
-    _inject_gemini_css()
-
     try:
         char_to_id, id_to_char = cached_load_vocabularies()
         presets = get_preset_prompts(char_to_id)
     except FileNotFoundError as err:
+        inject_liquid_glass_theme(theme="dark", reduced_motion=False)
         st.error(f"Required vocabulary file not found: {err}")
         return
     except Exception:
+        inject_liquid_glass_theme(theme="dark", reduced_motion=False)
         st.error("Failed to load character vocabulary mappings.")
         return
 
     _init_session_state(presets)
+    inject_liquid_glass_theme(
+        theme=get_active_theme(),
+        reduced_motion=bool(st.session_state.get("ui_reduced_motion", False)),
+    )
     active_page = _render_sidebar()
 
     if active_page == "New Generation":

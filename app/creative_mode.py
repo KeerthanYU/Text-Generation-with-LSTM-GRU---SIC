@@ -16,8 +16,8 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 try:
+    from app.theme import lucide_svg, render_model_cards_grid  # noqa: E402
     from app.ui_helpers import (  # noqa: E402
-        ALL_MODEL_VERSIONS,
         DEFAULT_GEN_LENGTH,
         DEFAULT_RANDOM_SEED,
         DEFAULT_REPETITION_PENALTY,
@@ -37,6 +37,7 @@ try:
         NEW_GEN_SELECTOR_OPTIONS,
         STEP_GEN_LENGTH,
         STEP_TEMPERATURE,
+        ALL_MODEL_VERSIONS,
         GenerationResult,
         cached_load_enhanced_vocabularies,
         format_generation_download_txt,
@@ -49,8 +50,8 @@ try:
 except ModuleNotFoundError:
     if str(APP_DIR) not in sys.path:
         sys.path.insert(0, str(APP_DIR))
+    from theme import lucide_svg, render_model_cards_grid  # type: ignore[no-redef] # noqa: E402
     from ui_helpers import (  # type: ignore[no-redef] # noqa: E402
-        ALL_MODEL_VERSIONS,
         DEFAULT_GEN_LENGTH,
         DEFAULT_RANDOM_SEED,
         DEFAULT_REPETITION_PENALTY,
@@ -70,6 +71,7 @@ except ModuleNotFoundError:
         NEW_GEN_SELECTOR_OPTIONS,
         STEP_GEN_LENGTH,
         STEP_TEMPERATURE,
+        ALL_MODEL_VERSIONS,
         GenerationResult,
         cached_load_enhanced_vocabularies,
         format_generation_download_txt,
@@ -79,6 +81,11 @@ except ModuleNotFoundError:
         get_model_version_spec,
         validate_prompt_per_model_version,
     )
+
+
+def _clear_prompt_input() -> None:
+    """Clear the prompt composer text cleanly via callback."""
+    st.session_state["prompt_text"] = ""
 
 
 def run_generation_for_versions(
@@ -108,7 +115,7 @@ def run_generation_for_versions(
 
     for ver in mixed.eligible_versions:
         spec = get_model_version_spec(ver)
-        with st.spinner(f"Generating {num_chars} chars with {spec.version_label}..."):
+        with st.spinner(f"Synthesizing {num_chars} characters with {spec.version_label}..."):
             outputs[spec.version_label] = generate_for_model_version(
                 spec.version_label,
                 prompt_text=prompt_text,
@@ -149,18 +156,16 @@ def run_generation_for_versions(
     }
 
 
-def _render_badge(result: GenerationResult, show_params: bool = False) -> None:
+def _badge_markup(result: GenerationResult, show_params: bool = False) -> str:
     cls = "model-badge-lstm" if result.model_name == "LSTM" else "model-badge-gru"
     version_tag = result.model_version or result.model_name
     spec = MODEL_VERSION_SPECS.get(version_tag)
+    icon_html = lucide_svg("cpu" if result.model_name == "LSTM" else "zap", size=12, stroke_width=2.0)
     if show_params and spec is not None:
         tag_text = f"{version_tag} · {spec.parameter_count:,} params"
     else:
         tag_text = version_tag
-    st.markdown(
-        f'<span class="model-badge {cls}">{html.escape(tag_text)}</span>',
-        unsafe_allow_html=True,
-    )
+    return f'<span class="model-badge {cls}">{icon_html}<span>{html.escape(tag_text)}</span></span>'
 
 
 def render_generated_output_card(
@@ -168,18 +173,7 @@ def render_generated_output_card(
     key_prefix: str,
     show_params: bool = False,
 ) -> None:
-    """Render borderless generated prose on white canvas with version badge & Copy/Download."""
-    _render_badge(result, show_params=show_params)
-
-    safe_seed = html.escape(result.prompt)
-    safe_cont = html.escape(result.continuation)
-    st.markdown(
-        f'<div class="generated-prose">'
-        f'<span class="generated-prose-seed">{safe_seed}</span>{safe_cont}'
-        f"</div>",
-        unsafe_allow_html=True,
-    )
-
+    """Render translucent Liquid Glass output card with streaming reveal & Copy/Download pills."""
     version_tag = result.model_version or result.model_name
     spec = MODEL_VERSION_SPECS.get(version_tag)
     seed_part = f"Seed {result.random_seed}" if result.random_seed is not None else "Random seed"
@@ -195,8 +189,16 @@ def render_generated_output_card(
         meta_parts.append(f"{spec.sequence_length} ctx")
     meta_parts.append(seed_part)
 
+    safe_seed = html.escape(result.prompt)
+    safe_cont = html.escape(result.continuation)
+    badge_html = _badge_markup(result, show_params=show_params)
+
     st.markdown(
-        f'<div class="inline-meta">{" · ".join(meta_parts)}</div>',
+        f'<div class="output-glass-panel">'
+        f"<div>{badge_html}</div>"
+        f'<div class="generated-prose"><span class="generated-prose-seed">{safe_seed}</span>{safe_cont}</div>'
+        f'<div class="inline-meta">{" · ".join(meta_parts)}</div>'
+        f"</div>",
         unsafe_allow_html=True,
     )
 
@@ -315,15 +317,16 @@ def render_generation_turn(turn_idx: int, turn: dict[str, Any], is_restored: boo
 
 def _render_welcome_screen(
     *,
+    target_versions: list[str],
     is_v2_only: bool,
     orig_presets: dict[str, str],
     on_pick_preset: Callable[[str, str], None],
 ) -> None:
-    """Render centered Gemini-style welcome header and generation-appropriate chips."""
+    """Render centered Liquid Glass AI studio welcome hero, model cards, and prompt chips."""
     if is_v2_only:
         subtitle = (
-            "Explore modern English, storytelling, and Shakespeare generation with our "
-            "Version 2.0 (96-char, 160-context) LSTM 2.0 and GRU 2.0 models."
+            "Experiment with modern English, storytelling, and multi-domain prompts on our "
+            "Enhanced Version 2.0 (96-char, 160-context) LSTM 2.0 and GRU 2.0 models."
         )
         try:
             enh_c2i, _ = cached_load_enhanced_vocabularies()
@@ -333,19 +336,23 @@ def _render_welcome_screen(
         key_prefix = "welcome_enh_preset_"
     else:
         subtitle = (
-            "Explore next-character predictions across Original Version 1.0 (Shakespeare) "
-            "and Enhanced Version 2.0 (Modern English & Chat) LSTM / GRU models."
+            "Explore character-level neural predictions across Original Version 1.0 (Shakespeare) "
+            "and Enhanced Version 2.0 (Modern English & Chat) LSTM and GRU models."
         )
         active_presets = orig_presets
         key_prefix = "welcome_preset_"
 
+    kicker_icon = lucide_svg("sparkles", size=14, stroke_width=2.0)
     st.markdown(
         '<div class="welcome-wrap">'
+        f'<div class="hero-kicker">{kicker_icon}<span>SIC Neural Text Studio · LSTM × GRU</span></div>'
         '<h1 class="welcome-title">Generate character-level text</h1>'
         f'<p class="welcome-subtitle">{html.escape(subtitle)}</p>'
         "</div>",
         unsafe_allow_html=True,
     )
+
+    render_model_cards_grid(MODEL_VERSION_SPECS, active_versions=target_versions)
 
     with st.container(key="starter_chips"):
         cols = st.columns(len(active_presets))
@@ -421,15 +428,15 @@ def render_new_generation_workspace(
         )
 
         placeholder = (
-            "Enter modern English, a story opening, dialogue, or Shakespeare text (Version 2.0 · 96 chars)..."
+            'Example: "In 2026, AI research helps people understand..." (Version 2.0 · 96 ASCII chars)'
             if is_v2_only
-            else "Enter a Shakespeare prompt to continue (Version 1.0 · 65 chars)..."
+            else 'Example: "To be, or not to be" or "First Citizen:\\nBefore we proceed" (Version 1.0 · 65 chars)'
         )
 
         prompt_text = st.text_area(
             "Starting Seed Prompt",
             key="prompt_text",
-            height=84,
+            height=90,
             label_visibility="collapsed",
             placeholder=placeholder,
         )
@@ -468,14 +475,17 @@ def render_new_generation_workspace(
                 prompt_err_msg = f"Required vocabulary file missing: {file_err}"
                 st.error(prompt_err_msg)
 
-        c_info, c_params, c_send = st.columns([2.1, 2.5, 1.1], vertical_alignment="center")
+        c_info, c_params, c_clear, c_send = st.columns([1.65, 2.45, 0.90, 1.15], vertical_alignment="center")
         with c_info:
             if target_versions:
                 if mode == "Compare Models":
                     st.caption(f"Comparing: {', '.join(target_versions)}")
                 else:
                     spec = get_model_version_spec(target_versions[0])
-                    st.caption(f"{spec.version_label} · {spec.vocab_size} chars · {spec.sequence_length} ctx")
+                    st.caption(
+                        f"{spec.version_label} · {spec.vocab_size} chars · "
+                        f"{spec.sequence_length} ctx · {spec.parameter_count:,} params"
+                    )
 
         with c_params:
             cur_temp = float(st.session_state.get("temperature_slider", DEFAULT_TEMPERATURE))
@@ -554,6 +564,16 @@ def render_new_generation_workspace(
                         width="stretch",
                     )
 
+        with c_clear:
+            st.button(
+                "Clear",
+                icon=":material/close:",
+                key="clear_prompt_btn",
+                on_click=_clear_prompt_input,
+                disabled=not bool(prompt_text),
+                width="stretch",
+            )
+
         with c_send:
             generate_clicked = st.button(
                 "Generate",
@@ -604,6 +624,7 @@ def render_new_generation_workspace(
         history: list[dict[str, Any]] = st.session_state.get("chat_history", [])
         if not history:
             _render_welcome_screen(
+                target_versions=target_versions,
                 is_v2_only=is_v2_only,
                 orig_presets=orig_presets,
                 on_pick_preset=on_pick_preset,
