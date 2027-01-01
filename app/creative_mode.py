@@ -372,10 +372,10 @@ def _render_welcome_screen(
     st.markdown(
         '<div class="welcome-wrap">'
         '<div class="hero-kicker">SAMSUNG INNOVATION CAMPUS · TEAM D EDITION</div>'
-        '<div class="welcome-italic-pre">Character-level neural composition</div>'
+        '<h1 class="welcome-title">Generate character-level text</h1>'
         '<div class="hero-centerpiece">'
         f'<div style="transform:rotate(-12deg);">{SPRIG_SVG}</div>'
-        '<div><h1 class="welcome-title">Generate <span class="ed-gold-foil">character-level</span> text</h1></div>'
+        '<div class="welcome-gold-mark ed-gold-foil">LSTM × GRU</div>'
         f'<div style="transform:scaleX(-1) rotate(-12deg);">{SPRIG_SVG}</div>'
         "</div>"
         f'<p class="welcome-subtitle">{html.escape(subtitle)}</p>'

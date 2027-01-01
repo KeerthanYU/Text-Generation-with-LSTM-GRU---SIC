@@ -190,7 +190,6 @@ def render_conversational_ai_page() -> None:
         "Interactive character-level <code>USER:</code> / <code>ASSISTANT:</code> pattern generation powered by "
         "<strong>LSTM 2.0</strong> and <strong>GRU 2.0</strong> (96-char vocabulary, 160-char context window).",
         eyebrow="FOLIO 05 · LOCAL DIALOGUE",
-        emphasis_word="AI",
     )
 
     try:

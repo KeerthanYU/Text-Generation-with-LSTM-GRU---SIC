@@ -1646,7 +1646,6 @@ def _render_about_page() -> None:
             "Samsung Innovation Campus (SIC) Team D Capstone Project comparing recurrent architectures "
             "across Shakespearean (Version 1.0) and multi-domain English/dialogue (Version 2.0) corpora.",
             eyebrow="FOLIO 04 · MODEL ARCHITECTURE & ARCHIVE",
-            emphasis_word="Studio",
         )
 
         labels = [

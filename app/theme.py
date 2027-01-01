@@ -42,8 +42,8 @@ THEME_TOKENS: dict[str, dict[str, str]] = {
         "gold_line": "rgba(184, 138, 58, 0.45)",
         "blush": "#DFA283",
         "foil": (
-            "linear-gradient(100deg, #8A5A17 0%, #D9B25A 22%, #F5E1A4 42%, "
-            "#B78A34 62%, #EACB7C 82%, #9A6B22 100%)"
+            "linear-gradient(100deg, #6E430B 0%, #9E6E1E 24%, #C9963B 48%, "
+            "#8A5A17 72%, #A97724 100%)"
         ),
         "input_bg": "#FFFDF8",
         "card_shadow": (
@@ -472,15 +472,27 @@ section[data-testid="stSidebar"],
   color: {t["forest"]};
   flex-shrink: 0;
 }}
+[data-testid="stMarkdownContainer"] h1.welcome-title,
+h1.welcome-title,
 .welcome-title {{
+  font-family: "Fraunces", Georgia, serif !important;
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(1.95rem, 4.1vw, 3.05rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: {t["ox"]};
+  margin: 0 0 0.25rem 0;
+  font-variation-settings: "opsz" 144;
+}}
+.welcome-gold-mark {{
   font-family: "Fraunces", Georgia, serif;
   font-weight: 600;
-  font-size: clamp(2.1rem, 4.6vw, 3.45rem);
-  line-height: 1.06;
-  letter-spacing: -0.025em;
-  color: {t["ink"]};
-  margin: 0;
+  font-size: clamp(2.35rem, 5.2vw, 4.15rem);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
   font-variation-settings: "opsz" 144;
+  margin: 0;
 }}
 .ed-gold-foil {{
   background: {t["foil"]};
@@ -941,6 +953,10 @@ input::placeholder {{
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 3px 0 {t["ox_deep"]} !important;
   transition: transform 0.16s ease, background 0.16s ease !important;
 }}
+[data-testid="stMain"] button[kind="primary"] *,
+[data-testid="stMain"] button[data-testid="stBaseButton-primary"] * {{
+  color: #FCF8EF !important;
+}}
 [data-testid="stMain"] button[kind="primary"]:hover:not(:disabled),
 [data-testid="stMain"] button[data-testid="stBaseButton-primary"]:hover:not(:disabled) {{
   background: {t["ox_deep"]} !important;
@@ -952,6 +968,10 @@ input::placeholder {{
   color: {t["ink_muted"]} !important;
   border-color: {t["sand_deep"]} !important;
   box-shadow: none !important;
+}}
+[data-testid="stMain"] button[kind="primary"]:disabled *,
+[data-testid="stMain"] button[data-testid="stBaseButton-primary"]:disabled * {{
+  color: {t["ink_muted"]} !important;
 }}
 [data-testid="stMain"] button[kind="secondary"],
 [data-testid="stMain"] button[data-testid="stBaseButton-secondary"],
@@ -990,10 +1010,20 @@ input::placeholder {{
   border-bottom: 2px solid transparent !important;
   border-radius: 0 !important;
 }}
+[data-testid="stMain"] .st-key-ed_top_nav [class*="st-key-nav_btn_"] button * {{
+  color: {t["ink_soft"]} !important;
+}}
+[data-testid="stMain"] .st-key-ed_top_nav [class*="st-key-nav_btn_"] button:hover * {{
+  color: {t["ox"]} !important;
+}}
 .st-key-ed_top_nav [class*="st-key-nav_btn_"] button[kind="primary"],
 .st-key-ed_top_nav [class*="st-key-nav_btn_"] button[data-testid="stBaseButton-primary"] {{
   color: {t["ox"]} !important;
   border-bottom: 2px solid {t["ox"]} !important;
+}}
+[data-testid="stMain"] .st-key-ed_top_nav [class*="st-key-nav_btn_"] button[kind="primary"] *,
+[data-testid="stMain"] .st-key-ed_top_nav [class*="st-key-nav_btn_"] button[data-testid="stBaseButton-primary"] * {{
+  color: {t["ox"]} !important;
 }}
 [data-testid="stNumberInput"] button {{
   background: {t["sand"]} !important;
@@ -1036,15 +1066,27 @@ input::placeholder {{
   border-color: {t["sand_deep"]} !important;
   background: {t["paper"]} !important;
 }}
-[data-testid="stExpander"] {{
+[data-testid="stExpander"],
+[data-testid="stExpander"] details {{
   background: {t["paper"]} !important;
+  background-color: {t["paper"]} !important;
   border: 1px solid {t["sand_deep"]} !important;
   border-radius: 10px !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}}
+[data-testid="stExpander"] details > summary,
+[data-testid="stExpander"] details > summary:hover,
+[data-testid="stExpander"] details > summary:focus,
+[data-testid="stExpanderDetails"] {{
+  background: {t["paper"]} !important;
+  background-color: {t["paper"]} !important;
 }}
 [data-testid="stExpander"] summary,
-[data-testid="stExpander"] summary p {{
+[data-testid="stExpander"] summary p,
+[data-testid="stExpander"] summary span,
+[data-testid="stExpander"] summary svg {{
   color: {t["ink"]} !important;
+  fill: currentColor !important;
   font-weight: 600 !important;
   font-size: 0.88rem !important;
 }}
@@ -1093,8 +1135,17 @@ input::placeholder {{
 [data-baseweb="tab"][aria-selected="true"] {{
   color: {t["ox"]} !important;
 }}
-[data-testid="stAlert"] {{
+[data-testid="stAlert"],
+[data-testid="stAlert"] > div {{
+  background: {t["paper"]} !important;
+  background-color: {t["paper"]} !important;
+  border: 1px solid {t["gold_line"]} !important;
+  border-left: 3px solid {t["gold"]} !important;
   border-radius: 10px !important;
+  color: {t["ink"]} !important;
+}}
+[data-testid="stAlert"] * {{
+  color: {t["ink"]} !important;
 }}
 [data-testid="stVegaLiteChart"],
 [data-testid="stVegaLiteChart"] > div,
@@ -1120,8 +1171,10 @@ input::placeholder {{
   color: {t["gold"]};
   margin-bottom: 0.45rem;
 }}
+[data-testid="stMarkdownContainer"] h1.page-heading,
+h1.page-heading,
 .page-heading {{
-  font-family: "Fraunces", Georgia, serif;
+  font-family: "Fraunces", Georgia, serif !important;
   font-weight: 500;
   font-size: clamp(1.85rem, 3.4vw, 2.55rem);
   letter-spacing: -0.02em;
@@ -1161,6 +1214,8 @@ input::placeholder {{
   font-style: italic;
   font-size: 0.95rem;
   color: {t["ox"]};
+  flex-shrink: 0;
+  white-space: nowrap;
 }}
 .mono-tabular {{
   font-family: "JetBrains Mono", ui-monospace, Consolas, monospace;
